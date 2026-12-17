@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { ChevronsLeft, ChevronsRight, CloudOff, Wifi, Plus, HardDriveDownload, Settings, Home, Target, BarChart3, Menu, FlaskConical, Lock } from 'lucide-react'
+import { ChevronsLeft, ChevronsRight, CloudOff, Wifi, Plus, HardDriveDownload, Settings, Home, Target, Dumbbell, Menu, FlaskConical, Lock } from 'lucide-react'
 import { NAV_MAIN, NAV_SYSTEM, ROADMAP } from './nav'
 import { useAppData } from '@/hooks/useAppData'
 import { useOnline } from '@/hooks/useOnline'
@@ -182,14 +182,15 @@ function Header() {
 
 function BottomNav() {
   const loc = useLocation()
-  const { activeSession } = useAppData()
+  const { activeSession, activeStrengthSession } = useAppData()
+  const running = activeSession ? `/live/${activeSession.id}` : activeStrengthSession ? `/kraft/live/${activeStrengthSession.id}` : null
   const item = (to: string, label: string, Icon: typeof Home, end = false) => (
     <NavLink to={to} end={end} className={({ isActive }) => cn('flex flex-1 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium', isActive ? 'text-accent' : 'text-fg-2')}>
       <Icon size={21} aria-hidden />
       {label}
     </NavLink>
   )
-  const moreActive = ['/mehr', '/daten', '/einstellungen'].some((p) => loc.pathname.startsWith(p))
+  const moreActive = ['/mehr', '/daten', '/einstellungen', '/plan', '/analysen'].some((p) => loc.pathname.startsWith(p))
   return (
     <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur-md lg:hidden" aria-label="Navigation">
       <div className="mx-auto flex h-16 max-w-lg items-stretch">
@@ -197,15 +198,15 @@ function BottomNav() {
         {item('/training', 'Training', Target)}
         <div className="flex flex-1 items-center justify-center">
           <Link
-            to={activeSession ? `/live/${activeSession.id}` : '/eintragen'}
+            to={running ?? '/eintragen'}
             className="relative -mt-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-white shadow-lg shadow-accent/30 ring-4 ring-bg"
-            aria-label={activeSession ? 'Laufende Einheit fortsetzen' : 'Eintragen'}
+            aria-label={running ? 'Laufende Einheit fortsetzen' : 'Eintragen'}
           >
             <Plus size={26} />
-            {activeSession && <span className="absolute -right-1 -top-1 h-3.5 w-3.5 rounded-full border-2 border-bg bg-success" aria-hidden />}
+            {running && <span className="absolute -right-1 -top-1 h-3.5 w-3.5 rounded-full border-2 border-bg bg-success" aria-hidden />}
           </Link>
         </div>
-        {item('/analysen', 'Analysen', BarChart3)}
+        {item('/kraft', 'Kraft', Dumbbell)}
         <NavLink to="/mehr" className={cn('flex flex-1 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium', moreActive ? 'text-accent' : 'text-fg-2')}>
           <Menu size={21} aria-hidden />
           Mehr
@@ -220,7 +221,7 @@ export function MorePage() {
     <div className="mx-auto max-w-lg space-y-6">
       <h1 className="text-xl font-semibold">Mehr</h1>
       <ul className="overflow-hidden rounded-2xl border border-line bg-surface">
-        {NAV_SYSTEM.map((i) => (
+        {[...NAV_MAIN.filter((i) => ['/plan', '/analysen'].includes(i.to)), ...NAV_SYSTEM].map((i) => (
           <li key={i.to} className="border-b border-line last:border-0">
             <Link to={i.to} className="flex h-14 items-center gap-3 px-4 text-sm font-medium hover:bg-surface-2">
               <i.icon size={18} className="text-fg-2" aria-hidden /> {i.label}

@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Play, History, ChevronDown } from 'lucide-react'
+import { Play, History, ChevronDown, CalendarRange, Dumbbell } from 'lucide-react'
+import { planDay } from '@/database/strength'
+import type { PlanRef, Weekday } from '@/types/entities'
 import { useAppData } from '@/hooks/useAppData'
 import { useAsyncAction } from '@/hooks/useAsyncAction'
 import { startSession } from '@/database/repositories'
@@ -15,7 +17,7 @@ import { fmtDate, fmtTime } from '@/utils/dates'
 import { fmtKg } from '@/utils/units'
 
 export function StartSession() {
-  const { settings, sessions, athlete, activeSession, today } = useAppData()
+  const { settings, sessions, athlete, activeSession, today, plans } = useAppData()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const { run, busy } = useAsyncAction()
@@ -26,10 +28,23 @@ export function StartSession() {
     return [...sessions].sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0] ?? null
   }, [params, sessions])
 
+  // Started from a plan day: first planned throw series sets weight and technique.
+  const planRef = useMemo<PlanRef | null>(() => {
+    const p = plans.find((x) => x.id === params.get('plan'))
+    const wd = Number(params.get('day'))
+    return p && wd >= 1 && wd <= 7 ? { planId: p.id, weekday: wd as Weekday } : null
+  }, [plans, params])
+  const plannedFirst = useMemo(() => {
+    if (!planRef) return null
+    const p = plans.find((x) => x.id === planRef.planId)
+    return p ? planDay(p, planRef.weekday).blocks.flatMap((b) => (b.kind === 'throw' ? b.throwItems : []))[0] ?? null : null
+  }, [plans, planRef])
+  const planName = planRef ? plans.find((x) => x.id === planRef.planId)?.name : null
+
   const [type, setType] = useState(template?.type ?? 'technique')
   const [env, setEnv] = useState<Environment>(template?.environment ?? 'outdoor')
-  const [weight, setWeight] = useState(template?.lastShotWeightG ?? settings.competitionShotWeightG)
-  const [tech, setTech] = useState(template?.lastTechnique ?? activeOptions(settings.techniques)[0]?.key ?? 'rotation')
+  const [weight, setWeight] = useState(plannedFirst?.shotWeightG ?? template?.lastShotWeightG ?? settings.competitionShotWeightG)
+  const [tech, setTech] = useState(plannedFirst?.technique ?? template?.lastTechnique ?? activeOptions(settings.techniques)[0]?.key ?? 'rotation')
   const [location, setLocation] = useState(template?.location ?? '')
   const [focus, setFocus] = useState<string[]>(params.get('from') ? template?.focusTags ?? [] : [])
   const [showMore, setShowMore] = useState(false)
@@ -45,7 +60,7 @@ export function StartSession() {
         at = new Date(`${date}T${time || '12:00'}:00`)
         if (Number.isNaN(at.getTime())) throw new Error('Ungültiges Datum')
       }
-      const s = await startSession({ athleteId: athlete.id, type, environment: env, shotWeightG: weight, technique: tech, location, focusTags: focus, timeZone: settings.timeZone, at })
+      const s = await startSession({ athleteId: athlete.id, type, environment: env, shotWeightG: weight, technique: tech, location, focusTags: focus, timeZone: settings.timeZone, at, planRef })
       navigate(`/live/${s.id}`)
     })
 
@@ -68,6 +83,18 @@ export function StartSession() {
             </Button>
           </Link>
         </Card>
+      )}
+
+      {planName ? (
+        <Card className="mb-5 flex items-center gap-3 p-4 text-sm">
+          <CalendarRange size={18} className="text-accent" aria-hidden />
+          <span className="min-w-0 flex-1">Nach Plan <span className="font-medium">{planName}</span> – die geplanten Serien siehst du im Live-Modus.</span>
+        </Card>
+      ) : (
+        <Link to="/kraft" className="mb-5 flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 text-sm hover:bg-surface-2">
+          <Dumbbell size={18} className="text-fg-2" aria-hidden />
+          <span className="flex-1">Krafttraining erfassen? <span className="text-fg-2">Zum Kraftraum</span></span>
+        </Link>
       )}
 
       <Card className="space-y-6 p-5">

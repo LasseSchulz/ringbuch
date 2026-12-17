@@ -1,20 +1,29 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { AppDataProvider, useAppData } from '@/hooks/useAppData'
 import { useApplyTheme } from '@/hooks/useTheme'
 import { ToastProvider, useToast } from '@/components/ui/Toast'
 import { AppShell, MorePage } from '@/components/layout/AppShell'
 import { Dashboard } from '@/features/dashboard/Dashboard'
-import { SessionList } from '@/features/throwing/SessionList'
-import { CompareSessions, SessionDetail } from '@/features/throwing/SessionDetail'
 import { StartSession } from '@/features/throwing/StartSession'
 import { LiveMode } from '@/features/throwing/LiveMode'
-import { AnalyticsPage } from '@/features/analytics/AnalyticsPage'
-import { DataPage } from '@/features/data/DataPage'
-import { SettingsPage } from '@/features/settings/SettingsPage'
+import { StrengthLive } from '@/features/strength/StrengthLive'
 import { Onboarding } from '@/features/onboarding/Onboarding'
 import { ErrorBoundary } from './ErrorBoundary'
 import { useRegisterSW } from 'virtual:pwa-register/react'
+
+// Less time-critical pages are loaded on demand to keep the first load small. The service worker
+// precaches all chunks, so they work offline as well.
+const SessionList = lazy(() => import('@/features/throwing/SessionList').then((m) => ({ default: m.SessionList })))
+const SessionDetail = lazy(() => import('@/features/throwing/SessionDetail').then((m) => ({ default: m.SessionDetail })))
+const CompareSessions = lazy(() => import('@/features/throwing/SessionDetail').then((m) => ({ default: m.CompareSessions })))
+const AnalyticsPage = lazy(() => import('@/features/analytics/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })))
+const DataPage = lazy(() => import('@/features/data/DataPage').then((m) => ({ default: m.DataPage })))
+const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
+const StrengthPage = lazy(() => import('@/features/strength/StrengthPage').then((m) => ({ default: m.StrengthPage })))
+const StrengthDetail = lazy(() => import('@/features/strength/StrengthDetail').then((m) => ({ default: m.StrengthDetail })))
+const PlanList = lazy(() => import('@/features/plan/PlanList').then((m) => ({ default: m.PlanList })))
+const PlanEditor = lazy(() => import('@/features/plan/PlanEditor').then((m) => ({ default: m.PlanEditor })))
 
 function UpdatePrompt() {
   const toast = useToast()
@@ -36,14 +45,20 @@ function Routed() {
     )
   }
   return (
+    <Suspense fallback={<div className="p-6 text-sm text-fg-2" role="status">Wird geladen …</div>}>
     <Routes>
       <Route path="/live/:id" element={<LiveMode />} />
+      <Route path="/kraft/live/:id" element={<StrengthLive />} />
       <Route element={<AppShell />}>
         <Route index element={<Dashboard />} />
         <Route path="training" element={<SessionList />} />
         <Route path="training/vergleich" element={<CompareSessions />} />
         <Route path="training/:id" element={<SessionDetail />} />
         <Route path="eintragen" element={<StartSession />} />
+        <Route path="kraft" element={<StrengthPage />} />
+        <Route path="kraft/:id" element={<StrengthDetail />} />
+        <Route path="plan" element={<PlanList />} />
+        <Route path="plan/:id" element={<PlanEditor />} />
         <Route path="analysen" element={<AnalyticsPage />} />
         <Route path="daten" element={<DataPage />} />
         <Route path="einstellungen" element={<SettingsPage />} />
@@ -51,6 +66,7 @@ function Routed() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
+    </Suspense>
   )
 }
 

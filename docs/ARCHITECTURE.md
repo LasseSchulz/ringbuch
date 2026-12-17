@@ -20,7 +20,16 @@ services/*   ── Backup/Restore, CSV-Export, Demo-Daten
   Mehrere Jahre (≈ 50 000 Stöße) sind unkritisch. Ab Kraft-/Wiederholungsdaten (Phase 2)
   werden Abfragen pro Zeitraum/Index geladen.
 
-## Datenmodell (Schema v1)
+## Datenmodell (Schema v2)
+
+Schema v2 (Phase 2) ergänzt die Tabellen `plans` (Wochenvorlage mit eingebetteten Tagen/Blöcken/Positionen)
+und `strengthSessions` (Krafteinheit mit kopierten Planzielen in `items`). `exercises` und `strengthSets`
+waren in v1 reserviert und werden jetzt genutzt (`Exercise.archived`, `StrengthSet.velocityLossPct` neu).
+`TrainingSession.planRef` (optional) verknüpft eine Stoßeinheit mit einem Plantag. Schreibzugriffe für
+Phase 2 liegen in `src/database/strength.ts`, Plandatei in `src/services/planFile.ts`,
+Berechnungen in `src/analytics/strength.ts`.
+
+### Schema v1
 
 Typen: `src/types/entities.ts`. Validierung: `src/database/schemas.ts`. Indizes: `src/database/db.ts`.
 

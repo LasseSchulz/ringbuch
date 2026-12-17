@@ -9,6 +9,17 @@ ausschließlich lokal (IndexedDB). Kein Konto, keine Cloud, keine Tracker.
 **Stand:** Phase 1 (Stoßtraining, Live-Modus, Historie, Dashboard, Analysen-Basis, Backup/Export, Offline).
 Details: [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
+## Funktionen (Stand 0.2.0)
+
+- Stoßtraining mit Live-Eingabe am Ring, Historie, Dashboard, Analysen
+- Trainingsplan als Wochenvorlage, „Heute laut Plan“, Import/Export als Plandatei (`.json`)
+- Kraftraum: Sätze mit Gewicht, Wiederholungen und Enode-Werten (Ø m/s, Geschwindigkeitsverlust)
+  von Hand erfassen, Ziel-Check, Top-Satz-Verlauf, Last-Geschwindigkeits-Profil, Volumen
+- Backup/Restore, CSV-Export, offline, installierbar
+
+Hinweis Enode: Es gibt keine öffentliche Enode-API und keinen dokumentierten Export für
+Einzelsportler. RINGBUCH liest deshalb nichts automatisch aus Enode aus.
+
 ## Voraussetzungen
 
 - **Node.js ≥ 22.12** (Vite 8 / Rolldown). Mit älteren Versionen (z. B. 22.11) überspringt npm die

@@ -257,7 +257,7 @@ export interface WeekLoad {
   missing: number
 }
 
-export function weeklyLoad(sessions: TrainingSession[], weekStarts: string[]): WeekLoad[] {
+export function weeklyLoad(sessions: Pick<TrainingSession, 'localDate' | 'rpe' | 'durationMin'>[], weekStarts: string[]): WeekLoad[] {
   const m = new Map<string, WeekLoad>(
     weekStarts.map((w) => [w, { weekStart: w, label: `KW ${isoWeek(w).week}`, load: null, sessions: 0, missing: 0 }]),
   )

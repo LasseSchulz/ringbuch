@@ -67,3 +67,26 @@ export function fmtNum(v: number | null | undefined, digits = 0): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return '–'
   return (digits === 1 ? nf1 : digits === 2 ? nf2 : nf0).format(v)
 }
+
+/** Velocity in m/s with two decimals, German notation ("1,20"). */
+export function fmtMps(v: number | null | undefined): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return '–'
+  return v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+/** Load in kg for weight-room sets: up to two decimals, no trailing zeros ("82,5"). */
+export function fmtLoadKg(g: number | null | undefined): string {
+  if (g === null || g === undefined) return '–'
+  return (g / 1000).toLocaleString('de-DE', { maximumFractionDigits: 2 })
+}
+
+/**
+ * Parses a decimal number typed with comma or dot. Empty input → null.
+ * Returns undefined when the text is not a number.
+ */
+export function parseDecimal(input: string): number | null | undefined {
+  const t = input.trim().replace(/\s/g, '').replace(',', '.')
+  if (t === '') return null
+  if (!/^\d+(\.\d+)?$/.test(t) && !/^\.\d+$/.test(t)) return undefined
+  return Number(t)
+}

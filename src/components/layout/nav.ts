@@ -1,4 +1,4 @@
-import { BarChart3, Database, Dumbbell, Activity, HeartPulse, LayoutDashboard, Medal, NotebookPen, CalendarRange, Settings, Target, Timer } from 'lucide-react'
+import { FileUp, LineChart, BarChart3, Database, Dumbbell, Activity, HeartPulse, LayoutDashboard, Medal, NotebookPen, CalendarRange, Settings, Target, Timer } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 export interface NavItem {
@@ -10,6 +10,8 @@ export interface NavItem {
 export const NAV_MAIN: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/training', label: 'Stoßtraining', icon: Target },
+  { to: '/kraft', label: 'Kraftraum', icon: Dumbbell },
+  { to: '/plan', label: 'Trainingsplan', icon: CalendarRange },
   { to: '/analysen', label: 'Analysen', icon: BarChart3 },
 ]
 
@@ -20,11 +22,11 @@ export const NAV_SYSTEM: NavItem[] = [
 
 /** Modules of later phases. Shown as roadmap only – they are not links and do not pretend to work. */
 export const ROADMAP: { label: string; phase: number; icon: LucideIcon }[] = [
-  { label: 'Kraftraum & Enode-Import', phase: 2, icon: Dumbbell },
   { label: 'Recovery & Readiness', phase: 2, icon: HeartPulse },
+  { label: 'Enode-CSV-Import (braucht Exportdatei)', phase: 2, icon: FileUp },
   { label: 'Wettkämpfe', phase: 3, icon: Medal },
   { label: 'Athletik-Tests', phase: 3, icon: Timer },
   { label: 'Technik-Journal', phase: 3, icon: NotebookPen },
   { label: 'Erweiterte Analysen', phase: 4, icon: Activity },
-  { label: 'Trainingsplanung', phase: 5, icon: CalendarRange },
+  { label: 'Periodisierung & Belastungssteuerung', phase: 5, icon: LineChart },
 ]

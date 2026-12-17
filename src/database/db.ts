@@ -2,10 +2,10 @@ import Dexie, { type EntityTable } from 'dexie'
 import type {
   AppSettings, AthleteProfile, Competition, Complaint, DailyCheckIn, Exercise, ImportBatch, ImportMapping,
   MediaReference, PerformanceGoal, PlannedSession, SavedAnalysis, Season, StrengthRepetition, StrengthSet,
-  TestDefinition, TestResult, Throw, TrainingBlock, TrainingSession,
+  StrengthSession, TestDefinition, TestResult, Throw, TrainingBlock, TrainingPlan, TrainingSession,
 } from '@/types/entities'
 
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 
 /**
  * IndexedDB schema. Only indexed fields are listed; all other fields are stored as-is.
@@ -17,6 +17,8 @@ export class RingbuchDB extends Dexie {
   sessions!: EntityTable<TrainingSession, 'id'>
   throws!: EntityTable<Throw, 'id'>
   settings!: EntityTable<AppSettings, 'id'>
+  plans!: EntityTable<TrainingPlan, 'id'>
+  strengthSessions!: EntityTable<StrengthSession, 'id'>
   // Reserved for later phases (tables exist so no migration is needed to start using them).
   trainingBlocks!: EntityTable<TrainingBlock, 'id'>
   exercises!: EntityTable<Exercise, 'id'>
@@ -58,13 +60,18 @@ export class RingbuchDB extends Dexie {
       importMappings: 'id, athleteId, source',
       savedAnalyses: 'id, athleteId',
     })
+    // Phase 2: training plans and weight-room sessions. Reserved tables had no UI, so no data migration is needed.
+    this.version(2).stores({
+      plans: 'id, athleteId, startDate, endDate',
+      strengthSessions: 'id, athleteId, localDate, status',
+    })
   }
 }
 
 /** Tables included in backups, in restore order. */
 export const BACKUP_TABLES = [
-  'settings', 'athletes', 'seasons', 'sessions', 'throws',
-  'trainingBlocks', 'exercises', 'strengthSets', 'strengthReps', 'testDefinitions', 'testResults',
+  'settings', 'athletes', 'seasons', 'sessions', 'throws', 'exercises', 'plans', 'strengthSessions', 'strengthSets',
+  'trainingBlocks', 'strengthReps', 'testDefinitions', 'testResults',
   'checkIns', 'complaints', 'competitions', 'media', 'goals', 'plannedSessions',
   'importBatches', 'importMappings', 'savedAnalyses',
 ] as const

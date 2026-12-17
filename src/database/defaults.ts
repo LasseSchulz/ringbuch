@@ -50,3 +50,24 @@ export function defaultSettings(): AppSettings {
     updatedAt: nowIso(),
   }
 }
+
+/** Starter exercise library for the weight room. Users can rename, archive and add exercises. */
+export const DEFAULT_EXERCISES: { name: string; category: 'olympic' | 'squat' | 'press' | 'pull' | 'hinge' | 'other' }[] = [
+  { name: 'Reißen', category: 'olympic' },
+  { name: 'Umsetzen', category: 'olympic' },
+  { name: 'Zug breit', category: 'pull' },
+  { name: 'Kniebeuge', category: 'squat' },
+  { name: 'Frontkniebeuge', category: 'squat' },
+  { name: 'Ausheben', category: 'hinge' },
+  { name: 'Bankdrücken', category: 'press' },
+  { name: 'Schwungdrücken', category: 'press' },
+]
+
+export const EXERCISE_CATEGORY_LABELS: Record<string, string> = {
+  olympic: 'Gewichtheben',
+  squat: 'Kniebeuge',
+  press: 'Drücken',
+  pull: 'Ziehen',
+  hinge: 'Hüftstreckung',
+  other: 'Sonstige',
+}

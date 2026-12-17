@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { AlertTriangle, CalendarClock, HardDriveDownload, History, LineChart as LineIcon, Play, Plus, Target } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from 'recharts'
 import { useAppData } from '@/hooks/useAppData'
+import { TodayPlan } from '@/features/plan/TodayPlan'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Input, Select } from '@/components/ui/Form'
@@ -18,7 +19,9 @@ import { cn } from '@/utils/cn'
 const PRESETS: RangePreset[] = ['7d', '30d', '90d', '6m', 'season', '1y', 'all', 'custom']
 
 export function Dashboard() {
-  const { settings, throws, sessions, season, today, activeSession, athlete } = useAppData()
+  const { settings, throws, sessions, season, today, activeSession, athlete, strengthSessions, activeStrengthSession } = useAppData()
+  // Load (sRPE) counts throwing and weight-room sessions.
+  const allSessions = useMemo(() => [...sessions, ...strengthSessions], [sessions, strengthSessions])
   const [preset, setPreset] = useState<RangePreset>(() => (localStorage.getItem('ringbuch.dashRange') as RangePreset) || '90d')
   const [custom, setCustom] = useState<DateRange>({ from: addDays(today, -60), to: today })
   const [weight, setWeight] = useState(settings.competitionShotWeightG)
@@ -51,16 +54,16 @@ export function Dashboard() {
   const weekStart = startOfIsoWeek(today)
   const thisWeekThrows = throws.filter((t) => t.localDate >= weekStart && t.status !== 'skipped').length
   const lastWeekThrows = throws.filter((t) => t.localDate >= addDays(weekStart, -7) && t.localDate < weekStart && t.status !== 'skipped').length
-  const loadWeeks = weeklyLoad(sessions, [addDays(weekStart, -7), weekStart])
+  const loadWeeks = weeklyLoad(allSessions, [addDays(weekStart, -7), weekStart])
   const volFrom = range.from ?? (throws.length ? throws.reduce((m, t) => (t.localDate < m ? t.localDate : m), today) : today)
   const volWeeks = weekStartsBetween(maxDate(volFrom, addDays(today, -7 * 25)), range.to ?? today)
   const volume = useMemo(() => weeklyThrowVolume(inRange, volWeeks), [inRange, volWeeks.join()])
-  const loads = useMemo(() => weeklyLoad(sessions.filter((s) => (!range.from || s.localDate >= range.from) && (!range.to || s.localDate <= range.to)), volWeeks), [sessions, volWeeks.join(), range.from, range.to])
+  const loads = useMemo(() => weeklyLoad(allSessions.filter((s) => (!range.from || s.localDate >= range.from) && (!range.to || s.localDate <= range.to)), volWeeks), [allSessions, volWeeks.join(), range.from, range.to])
   const byWeight = useMemo(() => bestsByWeight(filterThrows(inRange, { technique, context: 'training' })), [inRange, technique])
   const weightsInRange = [...new Set(inRange.map((t) => t.shotWeightG))].sort((a, x) => a - x)
 
   const lastBackup = settings.lastBackupAt ? diffDays(today, toLocalDate(new Date(settings.lastBackupAt), settings.timeZone)) : null
-  const backupDue = settings.backupReminderDays > 0 && throws.length > 0 && (lastBackup === null || lastBackup >= settings.backupReminderDays)
+  const backupDue = settings.backupReminderDays > 0 && (throws.length > 0 || strengthSessions.length > 0) && (lastBackup === null || lastBackup >= settings.backupReminderDays)
   const peakIn = season?.peakDate ? diffDays(season.peakDate, today) : null
 
   return (
@@ -88,6 +91,13 @@ export function Dashboard() {
           <span className="flex-1"><span className="font-semibold">Laufende Einheit:</span> {typeLabel(settings, activeSession.type)} seit {fmtDateShort(activeSession.localDate)} – antippen zum Fortsetzen</span>
         </Link>
       )}
+      {activeStrengthSession && (
+        <Link to={`/kraft/live/${activeStrengthSession.id}`} className="flex items-center gap-3 rounded-2xl border border-success/40 bg-success-soft px-4 py-3 text-sm">
+          <span className="h-2.5 w-2.5 rounded-full bg-success" aria-hidden />
+          <span className="flex-1"><span className="font-semibold">Laufende Krafteinheit</span> seit {fmtDateShort(activeStrengthSession.localDate)} – antippen zum Fortsetzen</span>
+        </Link>
+      )}
+      <TodayPlan />
       {backupDue && (
         <Link to="/daten" className="flex items-center gap-3 rounded-2xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm">
           <HardDriveDownload size={18} className="text-warning" />
@@ -258,7 +268,7 @@ function LoadChart({ data }: { data: ReturnType<typeof weeklyLoad> }) {
   const missing = data.reduce((a, w) => a + w.missing, 0)
   return (
     <Card>
-      <CardHeader title="Trainingsbelastung pro Woche" subtitle="Session-RPE (RPE × Minuten) der Stoßeinheiten" />
+      <CardHeader title="Trainingsbelastung pro Woche" subtitle="Session-RPE (RPE × Minuten) aus Stoß- und Krafteinheiten" />
       <CardBody>
         <div className="h-60">
           <ResponsiveContainer>

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { RingbuchDB, setDbForTesting, getDb } from '@/database/db'
+import { RingbuchDB, SCHEMA_VERSION, setDbForTesting, getDb } from '@/database/db'
 import {
   DuplicateThrowError, addThrow, completeSession, createAthlete, deleteSession, getActiveSession, startSession, undoLastThrow,
   updateSession, updateThrow, updateSettings, getSettings,
@@ -141,6 +141,6 @@ describe('settings & migration', () => {
     expect(s.shotWeightsG).toContain(7260)
   })
   it('opens with the current schema version', async () => {
-    expect(getDb().verno).toBe(1)
+    expect(getDb().verno).toBe(SCHEMA_VERSION)
   })
 })

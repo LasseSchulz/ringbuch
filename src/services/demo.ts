@@ -3,8 +3,9 @@
  * Values are technical demonstration data, not real performances.
  */
 import { getDb } from '@/database/db'
-import { defaultSettings } from '@/database/defaults'
-import type { Season, Throw, TrainingSession } from '@/types/entities'
+import { DEFAULT_EXERCISES, defaultSettings } from '@/database/defaults'
+import { emptyPlanDays } from '@/database/strength'
+import type { Exercise, PlanBlock, Season, StrengthSession, StrengthSet, Throw, TrainingPlan, TrainingSession } from '@/types/entities'
 import { addDays, todayLocal } from '@/utils/dates'
 import { newId, nowIso } from '@/utils/id'
 
@@ -79,7 +80,66 @@ export async function seedDemoData(): Promise<void> {
       status: 'completed', lastShotWeightG: weights[weights.length - 1], lastTechnique: 'rotation',
     })
   }
-  await db.transaction('rw', [db.athletes, db.seasons, db.sessions, db.throws, db.settings], async () => {
+  // ---------------------------------------------------------------- weight room (Phase 2)
+  const exercises: Exercise[] = DEFAULT_EXERCISES.map((e) => ({ id: newId(), athleteId, createdAt: now, updatedAt: now, name: e.name, category: e.category, builtin: true, archived: false, mvtMps: null }))
+  const ex = (name: string) => exercises.find((e) => e.name === name)!.id
+  // Per exercise: target velocity, load at that velocity at the start, slope of the load–velocity line (m/s per kg).
+  const lifts: Record<string, { v: number; kg: number; slope: number; sets: number; reps: number; vl: number }> = {
+    Reißen: { v: 1.2, kg: 72, slope: -0.012, sets: 4, reps: 3, vl: 20 },
+    Kniebeuge: { v: 0.5, kg: 165, slope: -0.006, sets: 4, reps: 5, vl: 20 },
+    Schwungdrücken: { v: 1.2, kg: 82, slope: -0.012, sets: 4, reps: 3, vl: 20 },
+    Bankdrücken: { v: 0.4, kg: 145, slope: -0.007, sets: 4, reps: 5, vl: 20 },
+  }
+  const dayLifts: Record<number, string[]> = { 1: ['Reißen', 'Kniebeuge'], 2: ['Schwungdrücken', 'Bankdrücken'], 4: ['Reißen', 'Kniebeuge'], 5: ['Schwungdrücken', 'Bankdrücken'] }
+  const planDays = emptyPlanDays()
+  const block = (title: string, kind: PlanBlock['kind'], extra: Partial<PlanBlock> = {}): PlanBlock => ({ id: newId(), title, kind, text: null, throwItems: [], strengthItems: [], ...extra })
+  for (const [wd, names] of Object.entries(dayLifts)) {
+    const d = planDays[Number(wd) - 1]
+    d.blocks.push(block('Einlaufen', 'note', { text: 'Hürdenkoordination' }))
+    if (wd === '1' || wd === '4')
+      d.blocks.push(block('Stöße', 'throw', { throwItems: [
+        { id: newId(), sets: 1, reps: 5, technique: 'standing', shotWeightG: 7260, note: null },
+        { id: newId(), sets: 4, reps: 5, technique: 'rotation', shotWeightG: 6000, note: null },
+      ] }))
+    d.blocks.push(block('Maximalkraft', 'strength', { strengthItems: names.map((n) => ({ id: newId(), exerciseId: ex(n), sets: lifts[n].sets, reps: lifts[n].reps, targetVelocityMps: lifts[n].v, velocityLossPct: lifts[n].vl, note: null })) }))
+  }
+  planDays[2].blocks.push(block('Sprint', 'note', { text: '2x3x20m + 5kg (WP: 4\' / SP: 6\')' }))
+  const plan: TrainingPlan = { id: newId(), athleteId, createdAt: now, updatedAt: now, name: 'Demo-Plan Maximalkraft', startDate: addDays(today, -160), endDate: addDays(today, 60), notes: 'Demo-Daten', days: planDays }
+  const strengthSessions: StrengthSession[] = []
+  const strengthSets: StrengthSet[] = []
+  for (let d = 0; d <= 160; d++) {
+    const date = addDays(start, d)
+    const dow = new Date(date + 'T12:00:00Z').getUTCDay()
+    const names = dayLifts[dow]
+    if (!names || r() < 0.15) continue
+    const form = 1 + (d / 160) * 0.06 + 0.015 * Math.sin(d / 11)
+    const sid = newId()
+    const startedAt = new Date(`${date}T17:30:00+01:00`)
+    for (const n of names) {
+      const l = lifts[n]
+      const target = l.kg * form
+      for (let i = 1; i <= l.sets; i++) {
+        const loadKg = Math.round(((target * (0.94 + 0.03 * i)) / 2.5)) * 2.5
+        const v = l.v + l.slope * (loadKg - target) + gauss() * 0.03
+        strengthSets.push({
+          id: newId(), athleteId, createdAt: now, updatedAt: now, exerciseId: ex(n), sessionId: sid, localDate: date, setNo: i,
+          loadG: Math.round(loadKg * 1000), reps: l.reps, meanVelocityMps: r() < 0.95 ? Math.round(v * 100) / 100 : null, peakVelocityMps: null,
+          velocityLossPct: r() < 0.8 ? Math.round(8 + r() * 16) : null, meanPowerW: null, peakPowerW: null, rpe: null, source: 'manual', importBatchId: null, notes: null,
+        })
+      }
+    }
+    strengthSessions.push({
+      id: sid, athleteId, createdAt: now, updatedAt: now, localDate: date, startedAt: startedAt.toISOString(), endedAt: new Date(startedAt.getTime() + 60 * 60_000).toISOString(),
+      durationMin: 60, rpe: r() < 0.9 ? 6 + Math.round(r() * 2) : null, notes: null, status: 'completed', planRef: { planId: plan.id, weekday: (dow === 0 ? 7 : dow) as 1 },
+      items: names.map((n) => ({ exerciseId: ex(n), plannedSets: lifts[n].sets, plannedReps: lifts[n].reps, targetVelocityMps: lifts[n].v, velocityLossPct: lifts[n].vl })),
+    })
+  }
+
+  await db.transaction('rw', [db.athletes, db.seasons, db.sessions, db.throws, db.settings, db.exercises, db.plans, db.strengthSessions, db.strengthSets], async () => {
+    await db.exercises.bulkAdd(exercises)
+    await db.plans.add(plan)
+    await db.strengthSessions.bulkAdd(strengthSessions)
+    await db.strengthSets.bulkAdd(strengthSets)
     await db.athletes.add({ id: athleteId, createdAt: now, updatedAt: now, name: 'Demo-Athlet', birthYear: null, club: null })
     await db.seasons.bulkAdd(seasons)
     await db.sessions.bulkAdd(sessions)

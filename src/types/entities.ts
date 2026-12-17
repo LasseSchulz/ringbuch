@@ -66,6 +66,8 @@ export interface TrainingSession extends AthleteScoped {
   /** Last selections of the live mode, used to resume an interrupted session. */
   lastShotWeightG: number
   lastTechnique: string
+  /** Plan day this session was started from (Phase 2). Missing on older records = null. */
+  planRef?: PlanRef | null
 }
 
 export interface Throw extends AthleteScoped {
@@ -115,7 +117,120 @@ export interface AppSettings {
   updatedAt: IsoDateTime
 }
 
-// ---------------------------------------------------------------- Phase 2+ (schema reserved, UI not yet built)
+// ---------------------------------------------------------------- Phase 2 (implemented): plans & weight room
+
+export type ExerciseCategory = 'olympic' | 'squat' | 'press' | 'pull' | 'hinge' | 'other'
+
+export interface Exercise extends AthleteScoped {
+  name: string
+  category: ExerciseCategory
+  builtin: boolean
+  archived: boolean
+  /** Individual minimum velocity threshold for 1RM estimation (m/s), null = not configured. */
+  mvtMps: number | null
+}
+
+/** Weekday 1 = Monday … 7 = Sunday (ISO). */
+export type Weekday = 1 | 2 | 3 | 4 | 5 | 6 | 7
+
+export interface PlanRef {
+  planId: Id
+  weekday: Weekday
+}
+
+export interface PlanThrowItem {
+  id: Id
+  sets: number
+  reps: number
+  /** Technique key from settings. */
+  technique: string
+  shotWeightG: number
+  note: string | null
+}
+
+export interface PlanStrengthItem {
+  id: Id
+  exerciseId: Id
+  sets: number
+  reps: number
+  /** Target mean velocity (m/s). */
+  targetVelocityMps: number | null
+  /** Allowed velocity loss within a set in percent. */
+  velocityLossPct: number | null
+  note: string | null
+}
+
+export type PlanBlockKind = 'throw' | 'strength' | 'note'
+
+export interface PlanBlock {
+  id: Id
+  title: string
+  kind: PlanBlockKind
+  /** Free text (e.g. "2x3x20m + 5kg (WP: 4' / SP: 6')"). */
+  text: string | null
+  throwItems: PlanThrowItem[]
+  strengthItems: PlanStrengthItem[]
+}
+
+export interface PlanDay {
+  weekday: Weekday
+  /** Empty = rest day. */
+  blocks: PlanBlock[]
+}
+
+/** A weekly template that repeats every week between startDate and endDate. */
+export interface TrainingPlan extends AthleteScoped {
+  name: string
+  startDate: LocalDate
+  endDate: LocalDate
+  notes: string | null
+  /** Always 7 entries, Monday first. */
+  days: PlanDay[]
+}
+
+export interface StrengthSessionItem {
+  exerciseId: Id
+  plannedSets: number | null
+  plannedReps: number | null
+  targetVelocityMps: number | null
+  velocityLossPct: number | null
+}
+
+export interface StrengthSession extends AthleteScoped {
+  localDate: LocalDate
+  startedAt: IsoDateTime
+  endedAt: IsoDateTime | null
+  durationMin: number | null
+  /** Session RPE, 0–10 (CR-10). */
+  rpe: number | null
+  notes: string | null
+  status: 'active' | 'completed'
+  planRef: PlanRef | null
+  /** Exercises of this session in order, with the planned targets copied at start. */
+  items: StrengthSessionItem[]
+}
+
+export interface StrengthSet extends AthleteScoped {
+  exerciseId: Id
+  sessionId: Id | null
+  localDate: LocalDate
+  /** 1-based per session and exercise. */
+  setNo: number
+  loadG: number
+  reps: number
+  meanVelocityMps: number | null
+  peakVelocityMps: number | null
+  /** Velocity loss within the set in percent, as shown by the sensor. */
+  velocityLossPct: number | null
+  meanPowerW: number | null
+  peakPowerW: number | null
+  rpe: number | null
+  source: 'manual' | 'import'
+  importBatchId: Id | null
+  notes: string | null
+}
+
+// ---------------------------------------------------------------- Phase 3+ (schema reserved, UI not yet built)
 
 export interface TrainingBlock extends AthleteScoped {
   seasonId: Id
@@ -126,30 +241,6 @@ export interface TrainingBlock extends AthleteScoped {
   notes: string | null
 }
 
-export interface Exercise extends AthleteScoped {
-  name: string
-  category: 'olympic' | 'squat' | 'press' | 'hinge' | 'other'
-  builtin: boolean
-  /** Individual minimum velocity threshold for 1RM estimation (m/s), null = not configured. */
-  mvtMps: number | null
-}
-
-export interface StrengthSet extends AthleteScoped {
-  exerciseId: Id
-  sessionId: Id | null
-  localDate: LocalDate
-  setNo: number
-  loadG: number
-  reps: number
-  meanVelocityMps: number | null
-  peakVelocityMps: number | null
-  meanPowerW: number | null
-  peakPowerW: number | null
-  rpe: number | null
-  source: 'manual' | 'import'
-  importBatchId: Id | null
-  notes: string | null
-}
 
 export interface StrengthRepetition extends AthleteScoped {
   setId: Id

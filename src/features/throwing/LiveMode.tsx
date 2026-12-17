@@ -17,6 +17,7 @@ import { activeOptions, techLabel, typeLabel, weightOptions } from './helpers'
 import { ThrowEditDialog } from './ThrowEditDialog'
 import { FinishDialog } from './FinishDialog'
 import { COMPETITION_TYPE_KEY } from '@/database/defaults'
+import { planDay } from '@/database/strength'
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'del'] as const
 
@@ -36,7 +37,7 @@ function useElapsed(startIso: string, enabled: boolean) {
 export function LiveMode() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { sessions, throws, settings, today } = useAppData()
+  const { sessions, throws, settings, today, plans } = useAppData()
   const toast = useToast()
   const session = sessions.find((s) => s.id === id)
   const sessionThrows = useMemo(() => throws.filter((t) => t.sessionId === id).sort((a, b) => a.attemptNo - b.attemptNo), [throws, id])
@@ -92,6 +93,15 @@ export function LiveMode() {
   }, [group?.shotWeightG, group?.technique, session, sessions, throws])
 
   const lastThrow = sessionThrows[sessionThrows.length - 1]
+
+  // Planned throw series of the plan day this session was started from.
+  const planned = useMemo(() => {
+    const ref = session?.planRef
+    const p = ref ? plans.find((x) => x.id === ref.planId) : undefined
+    if (!ref || !p) return []
+    const items = planDay(p, ref.weekday).blocks.flatMap((b) => (b.kind === 'throw' ? b.throwItems : []))
+    return items.map((i) => ({ ...i, done: sessionThrows.filter((t) => t.status !== 'skipped' && t.shotWeightG === i.shotWeightG && t.technique === i.technique).length }))
+  }, [session?.planRef, plans, sessionThrows])
 
   const save = useCallback(
     async (status: 'valid' | 'foul' | 'skipped') => {
@@ -245,6 +255,25 @@ export function LiveMode() {
               )}
             </div>
           </div>
+
+          {planned.length > 0 && (
+            <div className="flex gap-1.5 overflow-x-auto pb-1" aria-label="Plan – antippen zum Auswählen">
+              {planned.map((i) => {
+                const total = i.sets * i.reps
+                const active = i.shotWeightG === weight && i.technique === tech
+                return (
+                  <button
+                    key={i.id}
+                    onClick={() => { setWeight(i.shotWeightG); setTech(i.technique); void setSessionDefaults(session.id, i.shotWeightG, i.technique) }}
+                    className={cn('num shrink-0 rounded-lg border px-2.5 py-1.5 text-left text-xs', active ? 'border-accent bg-accent-soft' : 'border-line bg-surface', i.done >= total && 'opacity-60')}
+                  >
+                    <div className="font-medium">{i.sets}×{i.reps} {techLabel(settings, i.technique)}</div>
+                    <div className="text-fg-2">{fmtKg(i.shotWeightG)} · {Math.min(i.done, total)}/{total}{i.done >= total && ' ✓'}</div>
+                  </button>
+                )
+              })}
+            </div>
+          )}
 
           {/* attempt strip */}
           <div ref={stripRef} className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 sm:-mx-4 sm:px-4 lg:mx-0 lg:flex-wrap lg:px-0" aria-label="Versuche – antippen zum Bearbeiten">

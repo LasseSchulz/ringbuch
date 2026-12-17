@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { useLiveQuery } from 'dexie-react-hooks'
 import { getDataMode, getDb, type DataMode } from '@/database/db'
 import { getSettings } from '@/database/repositories'
-import type { AppSettings, AthleteProfile, Season, Throw, TrainingSession } from '@/types/entities'
+import { ensureDefaultExercises } from '@/database/strength'
+import type { AppSettings, AthleteProfile, Exercise, Season, StrengthSession, StrengthSet, Throw, TrainingPlan, TrainingSession } from '@/types/entities'
 import { todayLocal } from '@/utils/dates'
 
 interface AppData {
@@ -18,6 +19,12 @@ interface AppData {
   season: Season | null
   setSeasonId: (id: string | null) => void
   activeSession: TrainingSession | null
+  plans: TrainingPlan[]
+  /** All exercises including archived ones, sorted by name. */
+  exercises: Exercise[]
+  strengthSessions: StrengthSession[]
+  strengthSets: StrengthSet[]
+  activeStrengthSession: StrengthSession | null
 }
 
 const Ctx = createContext<AppData | null>(null)
@@ -41,6 +48,13 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const seasons = useLiveQuery(() => db.seasons.orderBy('startDate').toArray(), [])
   const sessions = useLiveQuery(() => db.sessions.orderBy('localDate').toArray(), [])
   const throws = useLiveQuery(() => db.throws.toArray(), [])
+  const plans = useLiveQuery(() => db.plans.orderBy('startDate').toArray(), [])
+  const exercises = useLiveQuery(() => db.exercises.toArray(), [])
+  const strengthSessions = useLiveQuery(() => db.strengthSessions.orderBy('localDate').toArray(), [])
+  const strengthSets = useLiveQuery(() => db.strengthSets.toArray(), [])
+  useEffect(() => {
+    if (athlete) void ensureDefaultExercises(athlete.id)
+  }, [athlete])
 
   const tz = settings?.timeZone ?? 'Europe/Berlin'
   const [today, setToday] = useState(() => todayLocal(tz))
@@ -57,13 +71,16 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   }
 
   const value = useMemo<AppData | null>(() => {
-    if (!initDone || !settings || athlete === undefined || !seasons || !sessions || !throws) return null
+    if (!initDone || !settings || athlete === undefined || !seasons || !sessions || !throws || !plans || !exercises || !strengthSessions || !strengthSets) return null
     const season =
       seasons.find((s) => s.id === seasonId) ??
       seasons.find((s) => s.startDate <= today && s.endDate >= today) ??
       seasons[seasons.length - 1] ??
       null
     const mine = athlete ? sessions.filter((s) => s.athleteId === athlete.id) : []
+    const aid = athlete?.id
+    const myStrength = strengthSessions.filter((s) => s.athleteId === aid)
+    const activeStrengthSession = myStrength.filter((s) => s.status === 'active').sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0] ?? null
     const activeSession = mine.filter((s) => s.status === 'active').sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0] ?? null
     return {
       ready: true,
@@ -77,8 +94,13 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       season,
       setSeasonId,
       activeSession,
+      plans: plans.filter((p) => p.athleteId === aid),
+      exercises: exercises.filter((e) => e.athleteId === aid).sort((a, b) => a.name.localeCompare(b.name, 'de')),
+      strengthSessions: myStrength,
+      strengthSets: strengthSets.filter((s) => s.athleteId === aid),
+      activeStrengthSession,
     }
-  }, [initDone, settings, athlete, seasons, sessions, throws, seasonId, today])
+  }, [initDone, settings, athlete, seasons, sessions, throws, plans, exercises, strengthSessions, strengthSets, seasonId, today])
 
   if (!value) {
     return (

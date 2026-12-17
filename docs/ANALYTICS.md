@@ -33,6 +33,21 @@ Tests: `tests/unit/analytics.test.ts`.
 | Konstanz-Verlauf | VarK je Einheit, nur Einheiten mit ≥ 3 gültigen Stößen |
 | Lineare Regression (vorbereitet) | OLS y = a + b·x mit R²; ≥ 3 Punkte, Varianz in x nötig |
 
+## Kraftraum (Phase 2)
+
+| Kennzahl | Definition |
+|---|---|
+| Volumen | Σ Gewicht (kg) × Wiederholungen. Sätze ohne Gewicht gibt es nicht (Pflichtfeld). |
+| Ziel erreicht | Ø-Geschwindigkeit des Satzes ≥ geplante Zielgeschwindigkeit. Ohne Messwert oder Ziel: „unbekannt“, zählt nicht in die Quote. |
+| VL-Limit | erfasster Geschwindigkeitsverlust ≤ geplantes Limit. |
+| Top-Satz | schwerster Satz einer Einheit (bei Gleichstand höhere Geschwindigkeit). Hängt vom Plan ab, kein reiner Leistungsindikator. |
+| LV-Profil | lineare Regression v = a + b·kg über Sätze einer Übung im Zeitraum. Nur bei ≥ 4 Sätzen mit Geschwindigkeit, Lastspanne ≥ 15 % und negativer Steigung. Last bei Zielgeschwindigkeit = (v − a)/b, als „Schätzung“ beschriftet, außerhalb ±5 % des gemessenen Lastbereichs als „extrapoliert“. |
+| Ø-Last im Zielbereich | Mittel der Lasten aller Sätze mit Ø-Geschwindigkeit innerhalb Ziel ± 0,05 m/s. Fallback, wenn die Lasten für eine Regression zu ähnlich sind (typisch beim VBT-Training nur mit Arbeitssätzen). |
+
+Nicht umgesetzt (bewusst): 1RM-Schätzung. Sie braucht eine übungsspezifische minimale Geschwindigkeit
+(MVT), die individuell bestimmt werden muss; `Exercise.mvtMps` ist dafür reserviert.
+Mittlere und maximale Geschwindigkeit werden nie gemischt (`meanVelocityMps` vs. `peakVelocityMps`).
+
 ## Zeiträume
 
 7 / 30 / 90 Tage, 6 Monate (183 Tage), 1 Jahr (365 Tage) jeweils inklusive heute;

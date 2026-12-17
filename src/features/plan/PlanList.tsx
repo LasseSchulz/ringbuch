@@ -1,0 +1,140 @@
+import { useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { CalendarRange, ChevronRight, Download, Plus, Upload } from 'lucide-react'
+import { useAppData } from '@/hooks/useAppData'
+import { useAsyncAction } from '@/hooks/useAsyncAction'
+import { Button } from '@/components/ui/Button'
+import { Card, CardHeader } from '@/components/ui/Card'
+import { Dialog } from '@/components/ui/Dialog'
+import { Badge, EmptyState, PageHeader } from '@/components/ui/misc'
+import { emptyPlanDays, savePlan } from '@/database/strength'
+import { analyzePlanFile, exportPlanFile, importPlanFile, type PlanImportPreview } from '@/services/planFile'
+import { addDays, fmtDate, startOfIsoWeek } from '@/utils/dates'
+import { kwRange } from './format'
+import { downloadText } from '@/utils/csv'
+import { fmtKg } from '@/utils/units'
+import { TodayPlan } from './TodayPlan'
+
+export function PlanList() {
+  const { plans, today, athlete, exercises, settings } = useAppData()
+  const navigate = useNavigate()
+  const { run, busy } = useAsyncAction()
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [preview, setPreview] = useState<PlanImportPreview | null>(null)
+  const sorted = [...plans].sort((a, b) => b.startDate.localeCompare(a.startDate))
+
+  const create = () =>
+    run(async () => {
+      if (!athlete) throw new Error('Kein Athletenprofil')
+      const start = startOfIsoWeek(today)
+      const p = await savePlan({ athleteId: athlete.id, name: `Plan ${kwRange(start, addDays(start, 41))}`, startDate: start, endDate: addDays(start, 41), notes: null, days: emptyPlanDays() })
+      navigate(`/plan/${p.id}`)
+    })
+
+  const onFile = (f: File | undefined) =>
+    run(async () => {
+      if (!f || !athlete) return
+      if (f.size > 2_000_000) throw new Error('Datei ist zu groß (max. 2 MB).')
+      setPreview(await analyzePlanFile(await f.text(), athlete.id, settings))
+    })
+
+  return (
+    <div>
+      <PageHeader
+        title="Trainingsplan"
+        subtitle="Wochenvorlagen, die sich im gewählten Zeitraum jede Woche wiederholen"
+        actions={
+          <>
+            <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = '' }} />
+            <Button onClick={() => fileRef.current?.click()} disabled={busy}><Upload size={16} /> Plandatei importieren</Button>
+            {plans.length > 0 && (
+              <Button
+                onClick={() => downloadText(`ringbuch-plaene-${today}.json`, JSON.stringify(exportPlanFile(sorted, exercises, settings), null, 2), 'application/json')}
+              >
+                <Download size={16} /> Alle exportieren
+              </Button>
+            )}
+            <Button variant="primary" onClick={create} disabled={busy}><Plus size={16} /> Neuer Plan</Button>
+          </>
+        }
+      />
+
+      <TodayPlan className="mb-5" />
+
+      {sorted.length === 0 ? (
+        <EmptyState icon={CalendarRange} title="Noch kein Plan" text="Lege einen Wochenplan an oder importiere eine RINGBUCH-Plandatei (.json)." />
+      ) : (
+        <Card>
+          <CardHeader title="Alle Pläne" />
+          <ul>
+            {sorted.map((p) => {
+              const current = p.startDate <= today && p.endDate >= today
+              const days = p.days.filter((d) => d.blocks.length > 0).length
+              return (
+                <li key={p.id} className="border-b border-line last:border-0">
+                  <Link to={`/plan/${p.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2 sm:px-5">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 text-sm font-medium">{p.name} {current && <Badge tone="accent">aktuell</Badge>}</div>
+                      <div className="num text-xs text-fg-2">{fmtDate(p.startDate)} – {fmtDate(p.endDate)} · {kwRange(p.startDate, p.endDate)} · {days} Trainingstage/Woche</div>
+                    </div>
+                    <ChevronRight size={16} className="text-fg-3" aria-hidden />
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </Card>
+      )}
+
+      <Dialog
+        open={preview !== null}
+        onClose={() => setPreview(null)}
+        title="Plandatei importieren"
+        footer={
+          <>
+            <Button onClick={() => setPreview(null)}>Abbrechen</Button>
+            <Button
+              variant="primary"
+              disabled={busy || !preview?.ok}
+              onClick={() =>
+                run(async () => {
+                  if (!preview?.file || !athlete) return
+                  const n = await importPlanFile(preview.file, athlete.id, settings)
+                  setPreview(null)
+                  return n
+                }, 'Pläne importiert')
+              }
+            >
+              Importieren
+            </Button>
+          </>
+        }
+      >
+        {preview && (
+          <div className="space-y-4 text-sm">
+            {preview.errors.length > 0 ? (
+              <ul className="space-y-1 text-danger" role="alert">{preview.errors.map((e) => <li key={e}>{e}</li>)}</ul>
+            ) : (
+              <>
+                <div>
+                  <div className="mb-1 font-medium">Pläne</div>
+                  <ul className="space-y-1">
+                    {preview.plans.map((p) => (
+                      <li key={p.name + p.startDate} className="num text-fg-2">
+                        {p.name} · {fmtDate(p.startDate)} – {fmtDate(p.endDate)} {p.replaces && <Badge tone="warning">ersetzt vorhandenen Plan</Badge>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                {preview.newExercises.length > 0 && <p className="text-fg-2"><span className="font-medium text-fg">Neue Übungen:</span> {preview.newExercises.join(', ')}</p>}
+                {preview.newTechniques.length > 0 && <p className="text-fg-2"><span className="font-medium text-fg">Neue Technikvarianten:</span> {preview.newTechniques.join(', ')}</p>}
+                {preview.newWeightsG.length > 0 && <p className="text-fg-2"><span className="font-medium text-fg">Neue Kugelgewichte:</span> {preview.newWeightsG.map(fmtKg).join(', ')}</p>}
+                <p className="text-xs text-fg-3">Trainingsdaten werden nicht verändert.</p>
+              </>
+            )}
+          </div>
+        )}
+      </Dialog>
+    </div>
+  )
+}

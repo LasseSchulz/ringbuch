@@ -54,6 +54,7 @@ export const sessionSchema = z.object({
   status: z.enum(['active', 'completed']),
   lastShotWeightG: z.number().int().min(1000).max(30000),
   lastTechnique: z.string().min(1).max(60),
+  planRef: z.object({ planId: id, weekday: z.number().int().min(1).max(7) }).nullable().optional(),
 })
 
 export const throwSchema = z
@@ -95,6 +96,107 @@ export const settingsSchema = z.object({
   backupReminderDays: z.number().int().min(0).max(365),
   lastBackupAt: iso.nullable(),
   updatedAt: iso,
+})
+
+// ------------------------------------------------------------------ Phase 2
+
+const weekday = z.number().int().min(1).max(7)
+const planRef = z.object({ planId: id, weekday })
+const velocity = z.number().min(0.01).max(5)
+const vlPct = z.number().min(0).max(100)
+const count = (max: number) => z.number().int().min(1).max(max)
+
+export const exerciseSchema = z.object({
+  ...scoped,
+  name: z.string().trim().min(1, 'Name fehlt').max(60),
+  category: z.enum(['olympic', 'squat', 'press', 'pull', 'hinge', 'other']),
+  builtin: z.boolean(),
+  archived: z.boolean(),
+  mvtMps: velocity.nullable(),
+})
+
+export const planThrowItemSchema = z.object({
+  id,
+  sets: count(50),
+  reps: count(100),
+  technique: z.string().min(1).max(60),
+  shotWeightG: z.number().int().min(1000).max(30000),
+  note: shortText.nullable(),
+})
+
+export const planStrengthItemSchema = z.object({
+  id,
+  exerciseId: id,
+  sets: count(50),
+  reps: count(100),
+  targetVelocityMps: velocity.nullable(),
+  velocityLossPct: vlPct.nullable(),
+  note: shortText.nullable(),
+})
+
+export const planBlockSchema = z.object({
+  id,
+  title: z.string().trim().min(1, 'Titel fehlt').max(80),
+  kind: z.enum(['throw', 'strength', 'note']),
+  text: z.string().max(1000).nullable(),
+  throwItems: z.array(planThrowItemSchema).max(30),
+  strengthItems: z.array(planStrengthItemSchema).max(30),
+})
+
+export const planSchema = z
+  .object({
+    ...scoped,
+    name: z.string().trim().min(1, 'Name fehlt').max(80),
+    startDate: localDate,
+    endDate: localDate,
+    notes: longText.nullable(),
+    days: z
+      .array(z.object({ weekday, blocks: z.array(planBlockSchema).max(20) }))
+      .length(7)
+      .refine((d) => d.every((x, i) => x.weekday === i + 1), 'Wochentage in falscher Reihenfolge'),
+  })
+  .refine((p) => p.endDate >= p.startDate, { message: 'Ende liegt vor dem Beginn', path: ['endDate'] })
+
+export const strengthSessionSchema = z.object({
+  ...scoped,
+  localDate,
+  startedAt: iso,
+  endedAt: iso.nullable(),
+  durationMin: z.number().int().min(0).max(600).nullable(),
+  rpe: z.number().min(0).max(10).nullable(),
+  notes: longText.nullable(),
+  status: z.enum(['active', 'completed']),
+  planRef: planRef.nullable(),
+  items: z
+    .array(
+      z.object({
+        exerciseId: id,
+        plannedSets: count(50).nullable(),
+        plannedReps: count(100).nullable(),
+        targetVelocityMps: velocity.nullable(),
+        velocityLossPct: vlPct.nullable(),
+      }),
+    )
+    .max(40),
+})
+
+export const strengthSetSchema = z.object({
+  ...scoped,
+  exerciseId: id,
+  sessionId: id.nullable(),
+  localDate,
+  setNo: count(200),
+  loadG: z.number().int().min(0, 'Gewicht fehlt').max(500_000, 'Gewicht über 500 kg'),
+  reps: count(100),
+  meanVelocityMps: velocity.nullable(),
+  peakVelocityMps: velocity.nullable(),
+  velocityLossPct: vlPct.nullable(),
+  meanPowerW: z.number().min(0).max(20000).nullable(),
+  peakPowerW: z.number().min(0).max(20000).nullable(),
+  rpe: z.number().min(0).max(10).nullable(),
+  source: z.enum(['manual', 'import']),
+  importBatchId: id.nullable(),
+  notes: longText.nullable(),
 })
 
 /** Tables without a UI yet are validated loosely (object with id) so backups round-trip them. */

@@ -1,6 +1,6 @@
 # PROJECT_STATUS
 
-_Stand: 17.12.2026 · Version 0.1.0 · Schema v1_
+_Stand: 17.12.2026 · Version 0.2.0 · Schema v2_
 
 ## Deployment
 
@@ -9,7 +9,34 @@ Geprüft am 17.12.2026 mit Chromium: Seite lädt, Service Worker aktiv, Neuladen
 
 ## Aktuelle Phase
 
-**Phase 1 – Core Application: abgeschlossen.** Nächste: Phase 2 (Strength & Recovery).
+**Phase 1 – Core Application: abgeschlossen.**
+**Phase 2a – Trainingsplan & Kraftraum: abgeschlossen.** Offen in Phase 2: Recovery/Readiness, Excel-Export,
+Enode-CSV-Import (blockiert: Enode bietet Einzelsportlern keinen dokumentierten Export, keine öffentliche API).
+
+## Fertig und getestet (Phase 2a)
+
+- **Trainingsplan** (`/plan`): Wochenvorlage (Mo–So, Blöcke Stöße / Kraft / Notiz), gilt für einen
+  Datumsbereich und wiederholt sich jede Woche. Editor mit Blöcken verschieben, Tag kopieren,
+  Duplizieren für den Folgezeitraum, Löschen (Einheiten bleiben erhalten), ungespeicherte Änderungen
+  werden angezeigt.
+- **Plandatei** (`ringbuch-plan`, JSON, Namen statt IDs): Import mit Vorschau (neue Übungen, Technikvarianten,
+  Kugelgewichte; gleicher Name + Startdatum ersetzt), Export einzelner oder aller Pläne.
+- **„Heute laut Plan“** auf Dashboard und Planseite, mit Vor/Zurück, Startknöpfen für Stoß- und Krafteinheit.
+- Stoßeinheit aus Plan: Gewicht/Technik der ersten Serie vorbelegt, im Live-Modus Plan-Chips mit
+  Fortschritt (z. B. 3/20) zum schnellen Wechseln.
+- **Kraftraum** (`/kraft`): Live-Eingabe pro Satz (Gewicht mit ±2,5-kg-Tasten, Wdh. vorbelegt aus Plan,
+  Ø-Geschwindigkeit m/s, Geschwindigkeitsverlust %), Ziel erreicht ✓ / darunter ↓, VL über Limit markiert,
+  Doppel-Speicher-Schutz, Rückgängig, Sätze bearbeiten/löschen (Neunummerierung), Übungen ergänzen,
+  Wiederaufnahme nach Neuladen, Abschluss mit Datum/Dauer/RPE/Notizen, Detailseite, Wiederholen,
+  Löschen. Hinweise im Live-Modus: letzter Top-Satz, Ø-Last im Zielbereich bzw. LV-Profil-Schätzung.
+- **Kraft-Analyse:** Top-Satz-Verlauf, Last-Geschwindigkeits-Profil (Scatter + Regression, nur wenn
+  belastbar), Ø-Last im Zielbereich (±0,05 m/s) als Alternative, Volumen/Woche, Verlaufstabelle.
+- **Übungsbibliothek** mit 8 Startübungen, anlegen/umbenennen/archivieren.
+- Belastung (sRPE) auf dem Dashboard zählt Stoß- **und** Krafteinheiten.
+- Backup/Restore inkl. neuer Tabellen (strikt validiert), Backups mit Schema v1 bleiben importierbar.
+- Demo-Modus mit Demo-Plan und ~5 Monaten Krafteinheiten.
+- Route-Code-Splitting für Nebenseiten.
+- Navigation: Kraftraum in der Handy-Leiste; Trainingsplan und Analysen unter „Mehr“.
 
 ## Fertig und getestet (Phase 1)
 
@@ -43,7 +70,20 @@ Geprüft am 17.12.2026 mit Chromium: Seite lädt, Service Worker aktiv, Neuladen
   Techniken / Trainingsarten / Technik-Tags (hinzufügen, umbenennen, ausblenden), Ungültig-Gründe
 - PWA: Manifest, Icons, Service Worker (offline), Update-Hinweis
 
-## Testergebnisse (tatsächlich ausgeführt am 17.12.2026, Node 22.11 mit nachinstallierten Bindings)
+## Testergebnisse Phase 2a (tatsächlich ausgeführt am 17.12.2026)
+
+| Prüfung | Ergebnis |
+|---|---|
+| `tsc -b` (strict) | ✅ 0 Fehler |
+| `oxlint` | ✅ 0 Fehler (nur Hook-Warnungen) |
+| Vitest | ✅ 91/91 (29 neu: LV-Profil, Zielbereich, Ziel-/VL-Status, Trefferquote, Top-Satz, Wochenvolumen, Plan-Auswahl nach Datum, ISO-Wochentag, Satz-Eingabe/Dezimalkomma, Satznummerierung, Doppel-Speicher, Löschen + Undo, Datums-Kaskade, Löschen-Kaskade, Plandatei Import/Ersetzen/Export, Fehlerfälle, Backup v2 + v1, **Migration Datenbank v1 → v2**) |
+| Produktionsbuild | ✅ (Hauptchunk weiterhin ~1 MB, da Dashboard + Recharts Startseite sind) |
+| Playwright E2E | ✅ 23 bestanden, 2 übersprungen auf 375/390/768/1280/1920 px – neu: Plan-Import → Heute laut Plan → Krafteinheit → Sätze (Ziel ✓/↓, ±2,5 kg, Validierung, Übungswechsel, Neuladen) → Abschluss → Detail → Analyse; Plan-Editor speichern/neu laden |
+| Visuelle Prüfung | Dashboard (Heute laut Plan), Kraft-Live, Kraft-Analyse, Plan-Editor bei 375 px im Demo-Modus |
+
+Nicht getestet: echtes Gerät, Plan-Export-Download per E2E.
+
+## Testergebnisse Phase 1 (ausgeführt am 17.12.2026, Node 22.11 mit nachinstallierten Bindings)
 
 | Prüfung | Ergebnis |
 |---|---|
@@ -60,22 +100,24 @@ Installation auf echtem iPhone/Android, Kalenderansicht und Vergleichsansicht pe
 ## Bekannte Punkte / technische Schulden
 
 - Node < 22.12: npm überspringt Rolldown/Oxlint-Bindings. Lösung: Node aktualisieren.
-- Bundle ~1 MB (315 kB gzip) → Route-Code-Splitting.
+- Hauptchunk ~1 MB (Dashboard mit Recharts ist die Startseite); Nebenseiten sind ausgelagert.
+- Plan-Fortschritt im Stoß-Live-Modus zählt Stöße pro Gewicht+Technik; zwei Plan-Serien mit identischem
+  Gewicht und Technik teilen sich den Zähler.
+- Plan gilt als Wochenvorlage; einzelne abweichende Tage (z. B. Wettkampfwoche) brauchen einen eigenen,
+  kürzeren Plan (bei Überschneidung gewinnt der später beginnende).
 - i18n nur vorbereitet (Labels zentral, viele Texte noch in Komponenten).
 - Excel-Export (mehrere Tabellenblätter) noch nicht umgesetzt → Phase 2 (SheetJS aus offizieller Quelle, nicht npm-`xlsx` 0.18).
 - „Nächster Wettkampf“-Countdown erst mit Wettkampfmodul (Phase 3); bis dahin Saisonhöhepunkt-Countdown.
 - Ausgelassene Versuche nur in Einheiten vom Typ Wettkampf direkt erfassbar (sonst über Bearbeiten).
 
-## Nächste konkrete Schritte (Phase 2)
+## Nächste konkrete Schritte (Rest Phase 2)
 
-1. **Echte Enode-Exportdatei** vom Athleten besorgen (Format nicht erfinden).
-2. Generischer CSV-Import-Assistent (Papa Parse): Trennzeichen/Encoding, Vorschau, Spaltenzuordnung
-   mit Vorschlag, Übungsnamen-Mapping, Zahlen-/Datumsformat, Validierung, Fehlerzeilen, Duplikate,
-   Importhistorie, Import rückgängig (`importBatches`, `importMappings` existieren im Schema).
-3. Kraftraum: Übungen, manuelle Eingabe, Satz-/Wiederholungsebene, Last-Geschwindigkeits-Profil
-   (mittlere vs. maximale Geschwindigkeit nie mischen), geschätztes 1RM nur mit übungsspezifischem MVT.
-4. Recovery-Check (< 30 s), transparenter heuristischer Readiness-Score, 7/28-Tage-Belastung.
-5. Excel-Export, Route-Code-Splitting.
+1. Recovery-Check (< 30 s), transparenter heuristischer Readiness-Score, 7/28-Tage-Belastung.
+2. Excel-Export (Stöße, Einheiten, Sätze als Tabellenblätter).
+3. Enode-CSV-Import erst, wenn eine echte Exportdatei vorliegt (Trainer-/Vereinsportal „Data export“
+   oder Datenauskunft nach DSGVO Art. 20). Format nicht erfinden. Generischer CSV-Assistent ist vorbereitet
+   (`importBatches`, `importMappings`, `StrengthSet.source = 'import'`).
+4. Wiederholungs-Ebene (`strengthReps`) erst mit Importdaten sinnvoll.
 
 ## Einstiegspunkt für die nächste Sitzung
 

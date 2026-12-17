@@ -6,7 +6,7 @@ import { getDb } from './db'
 import { defaultSettings, COMPETITION_TYPE_KEY } from './defaults'
 import { athleteSchema, seasonSchema, sessionSchema, settingsSchema, throwSchema } from './schemas'
 import type {
-  AppSettings, AthleteProfile, Environment, Id, Scale5, Season, Throw, ThrowStatus, TrainingSession,
+  AppSettings, AthleteProfile, Environment, Id, PlanRef, Scale5, Season, Throw, ThrowStatus, TrainingSession,
 } from '@/types/entities'
 import { newId, nowIso } from '@/utils/id'
 import { toLocalDate } from '@/utils/dates'
@@ -81,6 +81,7 @@ export interface StartSessionInput {
   focusTags?: string[]
   timeZone: string
   at?: Date
+  planRef?: PlanRef | null
 }
 
 export async function startSession(input: StartSessionInput): Promise<TrainingSession> {
@@ -107,6 +108,7 @@ export async function startSession(input: StartSessionInput): Promise<TrainingSe
     status: 'active',
     lastShotWeightG: input.shotWeightG,
     lastTechnique: input.technique,
+    planRef: input.planRef ?? null,
   })
   await getDb().sessions.add(s)
   return s

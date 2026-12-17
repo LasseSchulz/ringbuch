@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest'
+import { loadInTargetZone, exerciseHistory, isExtrapolated, loadAtVelocity, lvProfile, targetHitRate, totalVolumeKg, velocityLossStatus, velocityStatus, weeklyVolume } from '@/analytics/strength'
+import { planForDate, weekdayOf, emptyPlanDays, strengthItemsForDay } from '@/database/strength'
+import { parseSetFields } from '@/features/strength/setInput'
+import { fmtLoadKg, fmtMps, parseDecimal } from '@/utils/units'
+import type { StrengthSet, TrainingPlan } from '@/types/entities'
+
+let n = 0
+function mkSet(p: Partial<StrengthSet> & { loadG: number }): StrengthSet {
+  n++
+  return {
+    id: `x${n}`, athleteId: 'a', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', exerciseId: 'e1', sessionId: 's1',
+    localDate: '2026-12-14', setNo: n, reps: 3, meanVelocityMps: null, peakVelocityMps: null, velocityLossPct: null, meanPowerW: null,
+    peakPowerW: null, rpe: null, source: 'manual', importBatchId: null, notes: null, ...p,
+  }
+}
+
+describe('load–velocity profile', () => {
+  // exact line v = 2.0 − 0.01·kg
+  const exact = [60, 70, 80, 90].map((kg) => mkSet({ loadG: kg * 1000, meanVelocityMps: 2 - 0.01 * kg }))
+  it('fits an exact linear relation', () => {
+    const p = lvProfile(exact)!
+    expect(p.slope).toBeCloseTo(-0.01, 6)
+    expect(p.intercept).toBeCloseTo(2, 6)
+    expect(p.r2).toBeCloseTo(1, 6)
+    expect(loadAtVelocity(p, 1.2)).toBeCloseTo(80, 6)
+    expect(isExtrapolated(p, 80)).toBe(false)
+    expect(isExtrapolated(p, 120)).toBe(true)
+  })
+  it('needs ≥ 4 sets with velocity', () => {
+    expect(lvProfile(exact.slice(0, 3))).toBeNull()
+    expect(lvProfile([...exact.slice(0, 3), mkSet({ loadG: 100000, meanVelocityMps: null })])).toBeNull()
+  })
+  it('needs a load spread of at least 15 %', () => {
+    const narrow = [80, 81, 82, 83].map((kg) => mkSet({ loadG: kg * 1000, meanVelocityMps: 2 - 0.01 * kg }))
+    expect(lvProfile(narrow)).toBeNull()
+  })
+  it('rejects a non-negative slope', () => {
+    const flat = [60, 70, 80, 90].map((kg) => mkSet({ loadG: kg * 1000, meanVelocityMps: 1 + 0.001 * kg }))
+    expect(lvProfile(flat)).toBeNull()
+  })
+})
+
+describe('target zone', () => {
+  it('averages loads of sets within ±0.05 m/s', () => {
+    const sets = [mkSet({ loadG: 150000, meanVelocityMps: 0.4 }), mkSet({ loadG: 155000, meanVelocityMps: 0.35 }), mkSet({ loadG: 160000, meanVelocityMps: 0.3 }), mkSet({ loadG: 140000, meanVelocityMps: null })]
+    expect(loadInTargetZone(sets, 0.4)).toEqual({ kg: 152.5, n: 2 })
+    expect(loadInTargetZone(sets, 1.0)).toBeNull()
+  })
+})
+
+describe('targets', () => {
+  it('velocity target: at or above is hit, missing is unknown', () => {
+    expect(velocityStatus({ meanVelocityMps: 1.2 }, 1.2)).toBe('hit')
+    expect(velocityStatus({ meanVelocityMps: 1.19 }, 1.2)).toBe('below')
+    expect(velocityStatus({ meanVelocityMps: null }, 1.2)).toBe('unknown')
+    expect(velocityStatus({ meanVelocityMps: 1.3 }, null)).toBe('unknown')
+  })
+  it('velocity loss limit', () => {
+    expect(velocityLossStatus({ velocityLossPct: 10 }, 10)).toBe('ok')
+    expect(velocityLossStatus({ velocityLossPct: 10.5 }, 10)).toBe('over')
+    expect(velocityLossStatus({ velocityLossPct: null }, 10)).toBe('unknown')
+  })
+  it('hit rate only counts sets with velocity and target', () => {
+    const session = { items: [{ exerciseId: 'e1', plannedSets: 4, plannedReps: 3, targetVelocityMps: 1.2, velocityLossPct: 10 }] }
+    const sets = [mkSet({ loadG: 80000, meanVelocityMps: 1.25 }), mkSet({ loadG: 85000, meanVelocityMps: 1.1 }), mkSet({ loadG: 85000 }), mkSet({ loadG: 50000, exerciseId: 'e2', meanVelocityMps: 1 })]
+    expect(targetHitRate(session, sets)).toEqual({ hit: 1, measured: 2 })
+  })
+})
+
+describe('history and volume', () => {
+  it('volume = kg × reps', () => {
+    expect(totalVolumeKg([{ loadG: 80000, reps: 3 }, { loadG: 82500, reps: 2 }])).toBe(405)
+  })
+  it('top set per session, ties by velocity', () => {
+    const sets = [
+      mkSet({ sessionId: 'a', localDate: '2026-12-10', loadG: 80000, meanVelocityMps: 1.1 }),
+      mkSet({ sessionId: 'a', localDate: '2026-12-10', loadG: 80000, meanVelocityMps: 1.2 }),
+      mkSet({ sessionId: 'b', localDate: '2026-12-14', loadG: 85000, meanVelocityMps: 1.0 }),
+      mkSet({ sessionId: 'b', localDate: '2026-12-14', loadG: 60000, exerciseId: 'other' }),
+    ]
+    const h = exerciseHistory(sets, 'e1')
+    expect(h.map((x) => x.sessionId)).toEqual(['a', 'b'])
+    expect(h[0].topVelocityMps).toBe(1.2)
+    expect(h[0].avgVelocityMps).toBeCloseTo(1.15)
+    expect(h[1].topLoadKg).toBe(85)
+  })
+  it('weekly volume buckets by ISO week', () => {
+    const w = weeklyVolume([mkSet({ localDate: '2026-12-14', loadG: 100000, reps: 5 }), mkSet({ localDate: '2026-12-20', loadG: 50000, reps: 2 }), mkSet({ localDate: '2026-12-21', loadG: 1000, reps: 1 })], ['2026-12-14'])
+    expect(w).toEqual([{ weekStart: '2026-12-14', label: 'KW 51', volumeKg: 600, sets: 2 }])
+  })
+})
+
+describe('plans', () => {
+  const mk = (id: string, startDate: string, endDate: string, updatedAt = '2026-01-01T00:00:00Z'): TrainingPlan => ({ id, athleteId: 'a', createdAt: updatedAt, updatedAt, name: id, startDate, endDate, notes: null, days: emptyPlanDays() })
+  it('weekday is ISO (Monday = 1, Sunday = 7)', () => {
+    expect(weekdayOf('2026-12-14')).toBe(1)
+    expect(weekdayOf('2026-12-20')).toBe(7)
+    expect(weekdayOf('2027-01-01')).toBe(5)
+  })
+  it('picks the plan covering a date; later start wins on overlap', () => {
+    const plans = [mk('alt', '2026-10-12', '2026-11-22'), mk('a', '2026-11-23', '2027-01-03'), mk('b', '2026-12-14', '2026-12-31')]
+    expect(planForDate(plans, '2026-11-01')?.id).toBe('alt')
+    expect(planForDate(plans, '2026-12-01')?.id).toBe('a')
+    expect(planForDate(plans, '2026-12-17')?.id).toBe('b')
+    expect(planForDate(plans, '2027-02-01')).toBeNull()
+  })
+  it('collects strength items of a day in order', () => {
+    const day = { weekday: 1 as const, blocks: [
+      { id: 'b1', title: 'Stöße', kind: 'throw' as const, text: null, throwItems: [], strengthItems: [] },
+      { id: 'b2', title: 'Max', kind: 'strength' as const, text: null, throwItems: [], strengthItems: [
+        { id: 'i1', exerciseId: 'e1', sets: 4, reps: 3, targetVelocityMps: 1.2, velocityLossPct: 10, note: null },
+        { id: 'i2', exerciseId: 'e2', sets: 4, reps: 3, targetVelocityMps: 0.4, velocityLossPct: null, note: null },
+      ] },
+    ] }
+    expect(strengthItemsForDay(day)).toEqual([
+      { exerciseId: 'e1', plannedSets: 4, plannedReps: 3, targetVelocityMps: 1.2, velocityLossPct: 10 },
+      { exerciseId: 'e2', plannedSets: 4, plannedReps: 3, targetVelocityMps: 0.4, velocityLossPct: null },
+    ])
+  })
+})
+
+describe('set input', () => {
+  it('parses German decimals', () => {
+    expect(parseDecimal('82,5')).toBe(82.5)
+    expect(parseDecimal(' 1.20 ')).toBe(1.2)
+    expect(parseDecimal('')).toBeNull()
+    expect(parseDecimal('1,2,3')).toBeUndefined()
+    expect(parseDecimal('abc')).toBeUndefined()
+  })
+  it('validates a set; velocity and VL are optional', () => {
+    const r = parseSetFields({ kg: '82,5', reps: '3', vel: '1,21', vl: '' })
+    expect(r.ok && r.value).toEqual({ loadG: 82500, reps: 3, meanVelocityMps: 1.21, velocityLossPct: null })
+    const bad = parseSetFields({ kg: '', reps: '0', vel: '7', vl: '120' })
+    expect(bad.ok).toBe(false)
+    expect(Object.keys(bad.errors).sort()).toEqual(['kg', 'reps', 'vel', 'vl'])
+  })
+  it('formats', () => {
+    expect(fmtMps(1.2)).toBe('1,20')
+    expect(fmtMps(null)).toBe('–')
+    expect(fmtLoadKg(82500)).toBe('82,5')
+    expect(fmtLoadKg(100000)).toBe('100')
+  })
+})
