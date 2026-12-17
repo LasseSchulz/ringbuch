@@ -1,0 +1,50 @@
+# Analytics – Formeln, Methoden, Grenzen
+
+Code: `src/analytics/stats.ts`, `src/analytics/throwing.ts`, `src/analytics/ranges.ts`.
+Tests: `tests/unit/analytics.test.ts`.
+
+## Grundregeln
+
+- **Gültige Messung:** `status = 'valid'` **und** `distanceCm ≠ null`. Nur diese gehen in Weiten­kennzahlen ein.
+  Ein ungültiger Stoß mit gemessener Weite (z. B. übergetreten bei 19,00 m) zählt nie.
+- **Vergleichsgruppe:** gleiches Kugelgewicht **und** gleiche Technik (Training). Wettkampf-PB/SB
+  gelten pro Kugelgewicht über alle Techniken.
+- **Fehlende Werte** sind `null` und werden als „–“ bzw. „fehlt“ angezeigt, nie als 0.
+- **Ausreißer** werden nicht entfernt.
+
+## Kennzahlen
+
+| Kennzahl | Definition |
+|---|---|
+| Bester Stoß | max(gültige Weiten) |
+| Top-3 Ø | Mittel der drei größten gültigen Weiten; **nur bei n ≥ 3**, sonst nicht angezeigt (UI: „n < 3“) |
+| Ø / Median | arithmetisches Mittel / Median der gültigen Weiten |
+| Standardabweichung | **Stichproben-SD** (Bessel, n − 1); nur bei n ≥ 2 |
+| Spannweite | max − min der gültigen Weiten |
+| Variationskoeffizient | SD / Ø × 100 (%) |
+| Gültigkeitsquote | gültig / ausgeführt × 100; ausgeführt = gültig + ungültig (ausgelassen zählt nicht) |
+| Wettkampf-PB | bester gültiger Stoß in Einheiten vom Typ Wettkampf, je Kugelgewicht (zusätzlich Halle/Freiluft) |
+| Saisonbestleistung (WK) | wie PB, eingeschränkt auf den Saisonzeitraum |
+| Trainingsbest | bester gültiger Trainingsstoß je Gewicht (und Technik, falls gefiltert) – getrennt von WK |
+| Vergleich mit vorheriger Einheit | jüngste frühere Einheit mit gültigen Stößen derselben Gruppe; Top-3 wenn beide n ≥ 3, sonst Bester |
+| Kugelgewicht-Verhältnis | Bester(Gewicht X) / Bester(Wettkampfgewicht) × 100, gleicher Zeitraum, nur Training. Beispiel: 17,00 / 18,50 = 91,89 % |
+| Stoßvolumen | ausgeführte Versuche pro ISO-Woche (Mo–So), nach Gewicht |
+| Session-RPE-Belastung | RPE (0–10) × Dauer (min). Beispiel 7 × 90 = 630. Fehlt eins von beiden → keine Belastung (Einheit wird als „ohne RPE/Dauer“ gezählt) |
+| Konstanz-Verlauf | VarK je Einheit, nur Einheiten mit ≥ 3 gültigen Stößen |
+| Lineare Regression (vorbereitet) | OLS y = a + b·x mit R²; ≥ 3 Punkte, Varianz in x nötig |
+
+## Zeiträume
+
+7 / 30 / 90 Tage, 6 Monate (183 Tage), 1 Jahr (365 Tage) jeweils inklusive heute;
+Saison = Saisondefinition; Gesamt; individueller Zeitraum. Trainingstag = `localDate` in der
+eingestellten Zeitzone (Standard Europe/Berlin).
+
+## Interpretationsregeln
+
+- Alle Vergleiche sind **beschreibend**. Korrelation ist keine Kausalität.
+- Das Kugelgewicht-Verhältnis ist kein Nachweis für einen Trainingseffekt.
+- Training vs. Wettkampf: bei < 5 Wettkampfeinheiten als „sehr kleine Stichprobe“ gekennzeichnet.
+- Für Phase 4 vorgesehene Schwellen für Korrelationen (konfigurierbar, keine Garantie):
+  < 5 Paare keine Anzeige · 5–14 sehr geringe Datengrundlage · 15–29 explorativ · ≥ 30 erweitert.
+  Mehrere Stöße desselben Tages werden vorher auf Einheit/Tag/Woche aggregiert.
+- Keine medizinischen Aussagen, keine Verletzungs- oder Leistungsprognosen.

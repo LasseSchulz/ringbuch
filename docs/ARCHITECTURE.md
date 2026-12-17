@@ -1,0 +1,88 @@
+# Architektur
+
+## Überblick
+
+```
+React-UI (features/*, components/*)
+   │  liest: useAppData()  ── Live-Queries (dexie-react-hooks) auf alle Phase-1-Tabellen
+   │  schreibt: database/repositories.ts  ── validiert mit Zod (database/schemas.ts)
+   ▼
+Dexie / IndexedDB  ── Datenbank "ringbuch" (echt) oder "ringbuch-demo" (Demo)
+   ▲
+analytics/*  ── reine Funktionen, keine I/O, vollständig unit-getestet
+services/*   ── Backup/Restore, CSV-Export, Demo-Daten
+```
+
+- **Local-first:** Kein Backend. Alle Daten in IndexedDB. Service Worker (Workbox, `generateSW`)
+  cached alle Assets für den Offline-Betrieb; Updates erscheinen als Hinweis „Neue Version verfügbar“.
+- **Routing:** `HashRouter` – funktioniert auf jedem statischen Hosting ohne Server-Rewrite und offline.
+- **Datenmengen:** Phase 1 lädt Einheiten und Stöße vollständig in den Speicher (Live-Query).
+  Mehrere Jahre (≈ 50 000 Stöße) sind unkritisch. Ab Kraft-/Wiederholungsdaten (Phase 2)
+  werden Abfragen pro Zeitraum/Index geladen.
+
+## Datenmodell (Schema v1)
+
+Typen: `src/types/entities.ts`. Validierung: `src/database/schemas.ts`. Indizes: `src/database/db.ts`.
+
+| Tabelle | Zweck | Status |
+|---|---|---|
+| `settings` (id `app`) | Einstellungen, Listen (Gewichte, Techniken, Trainingsarten, Tags), letztes Backup | Phase 1 |
+| `athletes` | Athletenprofil | Phase 1 |
+| `seasons` | Saisonzeiträume, optional Höhepunkt | Phase 1 |
+| `sessions` | Trainingseinheit (Datum, Typ, Ort, Dauer, RPE, Qualität, Schwerpunkte, Status) | Phase 1 |
+| `throws` | Einzelner Versuch (Weite cm, Gewicht g, Technik, Status, Grund, Gefühl, Tags, Video) | Phase 1 |
+| `exercises`, `strengthSets`, `strengthReps` | Kraftraum, Satz- und Wiederholungsebene getrennt | Schema reserviert (Phase 2) |
+| `importBatches`, `importMappings` | CSV-/Enode-Importe, rückgängig machbar | reserviert (Phase 2) |
+| `checkIns`, `complaints` | Recovery, Beschwerden | reserviert (Phase 2) |
+| `competitions` | Wettkampfverwaltung | reserviert (Phase 3) |
+| `testDefinitions`, `testResults` | Athletik-Tests | reserviert (Phase 3) |
+| `media` | Videoreferenzen | reserviert (Phase 3) |
+| `trainingBlocks`, `plannedSessions`, `goals` | Planung | reserviert (Phase 5) |
+| `savedAnalyses` | Gespeicherte Analyseansichten | reserviert (Phase 4) |
+
+Wichtige Entscheidungen:
+
+1. **Ganzzahlige Basiseinheiten** (cm, g): keine Gleitkommafehler bei Vergleichen/PB.
+2. **`localDate` + ISO-Zeitstempel:** Trainingstag unabhängig von UTC; Zeitzone konfigurierbar.
+3. **Denormalisierung am Stoß:** `context` (training/competition), `environment`, `localDate`
+   werden von der Einheit kopiert und bei Änderungen der Einheit transaktional nachgezogen
+   (`updateSession`). So brauchen Analysen keine Joins.
+4. **Wettkampfkontext in Phase 1** = Einheit vom Typ `competition`. In Phase 3 verweist
+   `throw.competitionId` auf einen Wettkampf; Wettkampfversuche bleiben im selben Stoß-Modell
+   (keine Doppelerfassung).
+5. **`athleteId` überall:** spätere Mehrathleten-/Trainerfähigkeit ohne Umbau.
+6. **Demo strikt getrennt:** eigene IndexedDB-Datenbank; Umschaltung über `localStorage`
+   (nur UI-Flag) + Neuladen.
+7. **Doppel-Speicher-Schutz:** UI-Sperre während des Speicherns + Repository lehnt einen identischen
+   Versuch innerhalb von 2 s ab (`DuplicateThrowError`).
+
+## Datenflüsse
+
+- **Live-Modus:** Eingabe (Ziffernblock oder Tastatur) → `parseDistance` → `addThrow` (Transaktion:
+  Versuchsnummer vergeben, Duplikat prüfen, letzte Auswahl an der Einheit speichern) → Live-Query
+  aktualisiert Statistik. Die Einheit bleibt `active`, bis sie abgeschlossen wird → Wiederaufnahme
+  nach Absturz/Neuladen ohne Datenverlust.
+- **Backup:** `createBackup` liest alle Tabellen in einer Lese-Transaktion → JSON
+  `{format, schemaVersion, appVersion, exportedAt, tables}`.
+- **Restore:** `analyzeBackup` (JSON-Parse, Format, Version, Zod-Validierung pro Zeile, Duplikate,
+  Konflikte) → Vorschau → `restoreBackup` in **einer** Schreib-Transaktion (alles oder nichts).
+  Modi: `replace` (leeren + schreiben) oder `merge` (neue ergänzen, bei gleicher ID gewinnt
+  neueres `updatedAt`).
+
+## Erweiterungspunkte
+
+- **Sync/Backend (z. B. Supabase):** `repositories.ts` ist die einzige Schreibschicht. Ein Sync-Adapter
+  kann dort Änderungen protokollieren (Outbox-Tabelle über neue Schema-Version) und `updatedAt`
+  als Konfliktbasis nutzen. Sync muss explizit aktiviert werden.
+- **Enode-Import (Phase 2):** generischer CSV-Assistent → `ImportMapping` (gespeicherte
+  Spaltenzuordnung) → Adapter-Interface `ImportAdapter { detect(headers), map(row) }`.
+  Ein echter Enode-Adapter wird erst mit einer realen Exportdatei geschrieben.
+- **i18n:** Labels in `src/i18n`. Für Englisch: Strings aus Komponenten in Wörterbücher verschieben.
+
+## Technische Schulden / bekannte Punkte
+
+- Ein JS-Bundle (~1 MB, ~315 kB gzip) – Code-Splitting pro Route wäre möglich (Recharts lazy laden).
+- Viele UI-Texte stehen noch direkt in Komponenten (i18n nur vorbereitet).
+- `npm audit` meldet moderate Lücken in `glob`/`minimatch` innerhalb von `workbox-build`
+  (nur Build-Zeit, nicht im ausgelieferten Code).
+- Oxlint-Warnungen zu Hook-Abhängigkeiten (bewusst, Memo-Schlüssel) – keine Fehler.
