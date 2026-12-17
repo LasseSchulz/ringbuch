@@ -8,7 +8,10 @@ import { Card, CardHeader } from '@/components/ui/Card'
 import { Dialog } from '@/components/ui/Dialog'
 import { Badge, EmptyState, PageHeader } from '@/components/ui/misc'
 import { emptyPlanDays, savePlan } from '@/database/strength'
-import { analyzePlanFile, exportPlanFile, importPlanFile, type PlanImportPreview } from '@/services/planFile'
+import { analyzePlanData, analyzePlanFile, exportPlanFile, importPlanFile, type PlanImportPreview } from '@/services/planFile'
+import type { PdfPlanResult } from '@/services/pdfPlan'
+import type { Weekday } from '@/types/entities'
+import { WEEKDAY_SHORT } from './format'
 import { addDays, fmtDate, startOfIsoWeek } from '@/utils/dates'
 import { kwRange } from './format'
 import { downloadText } from '@/utils/csv'
@@ -21,6 +24,8 @@ export function PlanList() {
   const { run, busy } = useAsyncAction()
   const fileRef = useRef<HTMLInputElement>(null)
   const [preview, setPreview] = useState<PlanImportPreview | null>(null)
+  const [pdfNotes, setPdfNotes] = useState<PdfPlanResult['notes'] | null>(null)
+  const [reading, setReading] = useState(false)
   const sorted = [...plans].sort((a, b) => b.startDate.localeCompare(a.startDate))
 
   const create = () =>
@@ -31,12 +36,36 @@ export function PlanList() {
       navigate(`/plan/${p.id}`)
     })
 
-  const onFile = (f: File | undefined) =>
+  const onFiles = (list: File[]) =>
     run(async () => {
-      if (!f || !athlete) return
+      if (list.length === 0 || !athlete) return
+      const pdfs = list.filter((f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name))
+      if (pdfs.length > 0) {
+        setReading(true)
+        try {
+          // pdf.js is only loaded when a PDF is actually chosen
+          const { readPlansFromPdfs } = await import('@/services/pdfPlan')
+          const r = await readPlansFromPdfs(pdfs, today)
+          setPdfNotes(r.notes)
+          setPreview(
+            r.file
+              ? await analyzePlanData(r.file, athlete.id, settings)
+              : { ok: false, errors: ['In den PDFs wurde kein Wochenplan erkannt.'], file: null, plans: [], newExercises: [], newTechniques: [], newWeightsG: [] },
+          )
+        } finally {
+          setReading(false)
+        }
+        return
+      }
+      const f = list[0]
       if (f.size > 2_000_000) throw new Error('Datei ist zu groß (max. 2 MB).')
+      setPdfNotes(null)
       setPreview(await analyzePlanFile(await f.text(), athlete.id, settings))
     })
+  const closePreview = () => {
+    setPreview(null)
+    setPdfNotes(null)
+  }
 
   return (
     <div>
@@ -45,8 +74,16 @@ export function PlanList() {
         subtitle="Wochenvorlagen, die sich im gewählten Zeitraum jede Woche wiederholen"
         actions={
           <>
-            <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = '' }} />
-            <Button onClick={() => fileRef.current?.click()} disabled={busy}><Upload size={16} /> Plandatei importieren</Button>
+            <input
+              ref={fileRef}
+              type="file"
+              multiple
+              accept=".pdf,application/pdf,.json,application/json"
+              className="hidden"
+              aria-label="Plan-PDF oder Plandatei wählen"
+              onChange={(e) => { void onFiles([...(e.target.files ?? [])]); e.target.value = '' }}
+            />
+            <Button onClick={() => fileRef.current?.click()} disabled={busy}><Upload size={16} /> {reading ? 'PDF wird gelesen …' : 'Plan importieren (PDF)'}</Button>
             {plans.length > 0 && (
               <Button
                 onClick={() => downloadText(`ringbuch-plaene-${today}.json`, JSON.stringify(exportPlanFile(sorted, exercises, settings), null, 2), 'application/json')}
@@ -62,7 +99,7 @@ export function PlanList() {
       <TodayPlan className="mb-5" />
 
       {sorted.length === 0 ? (
-        <EmptyState icon={CalendarRange} title="Noch kein Plan" text="Lege einen Wochenplan an oder importiere eine RINGBUCH-Plandatei (.json)." />
+        <EmptyState icon={CalendarRange} title="Noch kein Plan" text="Lege einen Wochenplan an oder importiere den Plan deines Trainers als PDF (Wochentabelle Montag–Sonntag) oder als RINGBUCH-Plandatei (.json)." />
       ) : (
         <Card>
           <CardHeader title="Alle Pläne" />
@@ -88,11 +125,11 @@ export function PlanList() {
 
       <Dialog
         open={preview !== null}
-        onClose={() => setPreview(null)}
-        title="Plandatei importieren"
+        onClose={closePreview}
+        title={pdfNotes ? 'Plan aus PDF importieren' : 'Plandatei importieren'}
         footer={
           <>
-            <Button onClick={() => setPreview(null)}>Abbrechen</Button>
+            <Button onClick={closePreview}>Abbrechen</Button>
             <Button
               variant="primary"
               disabled={busy || !preview?.ok}
@@ -100,7 +137,7 @@ export function PlanList() {
                 run(async () => {
                   if (!preview?.file || !athlete) return
                   const n = await importPlanFile(preview.file, athlete.id, settings)
-                  setPreview(null)
+                  closePreview()
                   return n
                 }, 'Pläne importiert')
               }
@@ -112,6 +149,17 @@ export function PlanList() {
       >
         {preview && (
           <div className="space-y-4 text-sm">
+            {pdfNotes && (
+              <ul className="space-y-1">
+                {pdfNotes.map((n) => (
+                  <li key={n.fileName}>
+                    <span className="font-medium">{n.fileName}</span>
+                    <span className="text-fg-2"> · {n.plans === 1 ? '1 Plan erkannt' : `${n.plans} Pläne erkannt`}</span>
+                    {n.warnings.map((w) => <div key={w} className="text-xs text-warning">{w}</div>)}
+                  </li>
+                ))}
+              </ul>
+            )}
             {preview.errors.length > 0 ? (
               <ul className="space-y-1 text-danger" role="alert">{preview.errors.map((e) => <li key={e}>{e}</li>)}</ul>
             ) : (
@@ -119,9 +167,10 @@ export function PlanList() {
                 <div>
                   <div className="mb-1 font-medium">Pläne</div>
                   <ul className="space-y-1">
-                    {preview.plans.map((p) => (
+                    {preview.plans.map((p, i) => (
                       <li key={p.name + p.startDate} className="num text-fg-2">
                         {p.name} · {fmtDate(p.startDate)} – {fmtDate(p.endDate)} {p.replaces && <Badge tone="warning">ersetzt vorhandenen Plan</Badge>}
+                        {pdfNotes && preview.file && <PlanOutline plan={preview.file.plans[i]} />}
                       </li>
                     ))}
                   </ul>
@@ -129,12 +178,46 @@ export function PlanList() {
                 {preview.newExercises.length > 0 && <p className="text-fg-2"><span className="font-medium text-fg">Neue Übungen:</span> {preview.newExercises.join(', ')}</p>}
                 {preview.newTechniques.length > 0 && <p className="text-fg-2"><span className="font-medium text-fg">Neue Technikvarianten:</span> {preview.newTechniques.join(', ')}</p>}
                 {preview.newWeightsG.length > 0 && <p className="text-fg-2"><span className="font-medium text-fg">Neue Kugelgewichte:</span> {preview.newWeightsG.map(fmtKg).join(', ')}</p>}
-                <p className="text-xs text-fg-3">Trainingsdaten werden nicht verändert.</p>
+                {pdfNotes && (
+                  <p className="text-xs text-fg-2">
+                    Die Erkennung ist automatisch. Prüfe den Plan nach dem Import im Editor – Serien, Übungen und
+                    Zielwerte lassen sich dort korrigieren. Nicht erkannte Zeilen bleiben als Text erhalten.
+                  </p>
+                )}
+                <p className="text-xs text-fg-3">Die PDF wird nur auf diesem Gerät gelesen, nicht hochgeladen. Trainingsdaten werden nicht verändert.</p>
               </>
             )}
           </div>
         )}
       </Dialog>
     </div>
+  )
+}
+
+type FilePlan = NonNullable<PlanImportPreview['file']>['plans'][number]
+
+/** Compact per-day overview so the athlete can spot recognition errors before importing. */
+function PlanOutline({ plan }: { plan: FilePlan | undefined }) {
+  if (!plan) return null
+  const n = (c: number | undefined, one: string, many: string) => `${c ?? 0} ${c === 1 ? one : many}`
+  return (
+    <ul className="mt-1 mb-2 space-y-0.5 border-l border-line pl-3 text-xs">
+      {plan.days
+        .filter((d) => d.blocks.length > 0)
+        .map((d) => (
+          <li key={d.weekday}>
+            <span className="inline-block w-6 font-medium text-fg">{WEEKDAY_SHORT[d.weekday as Weekday]}</span>{' '}
+            {d.blocks
+              .map((b) =>
+                b.kind === 'throw'
+                  ? `${b.title} (${n(b.throws?.length, 'Serie', 'Serien')})`
+                  : b.kind === 'strength'
+                    ? `${b.title} (${n(b.strength?.length, 'Übung', 'Übungen')})`
+                    : b.title,
+              )
+              .join(' · ')}
+          </li>
+        ))}
+    </ul>
   )
 }

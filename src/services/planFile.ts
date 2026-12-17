@@ -94,6 +94,12 @@ export async function analyzePlanFile(raw: string, athleteId: Id, settings: AppS
   } catch {
     return { ...empty, errors: ['Die Datei ist kein gültiges JSON.'] }
   }
+  return analyzePlanData(json, athleteId, settings)
+}
+
+/** Same as analyzePlanFile for an already parsed object (e.g. a plan recognised from a PDF). */
+export async function analyzePlanData(json: unknown, athleteId: Id, settings: AppSettings): Promise<PlanImportPreview> {
+  const empty: PlanImportPreview = { ok: false, errors: [], file: null, plans: [], newExercises: [], newTechniques: [], newWeightsG: [] }
   const r = fileSchema.safeParse(json)
   if (!r.success) {
     const i = r.error.issues[0]

@@ -1,6 +1,6 @@
 # PROJECT_STATUS
 
-_Stand: 17.12.2026 · Version 0.2.0 · Schema v2_
+_Stand: 17.12.2026 · Version 0.2.1 · Schema v2_
 
 ## Deployment
 
@@ -19,6 +19,13 @@ Enode-CSV-Import (blockiert: Enode bietet Einzelsportlern keinen dokumentierten 
   Datumsbereich und wiederholt sich jede Woche. Editor mit Blöcken verschieben, Tag kopieren,
   Duplizieren für den Folgezeitraum, Löschen (Einheiten bleiben erhalten), ungespeicherte Änderungen
   werden angezeigt.
+- **Plan aus PDF** (v0.2.1): Trainer-PDF(s) mit Wochentabelle Montag–Sonntag direkt importieren. Mozilla pdf.js
+  liest den Text samt Position auf dem Gerät (nichts wird hochgeladen, pdf.js wird erst bei Bedarf geladen).
+  Erkennung (`src/services/pdfPlan/parse.ts`, rein + getestet): Spalten über die Wochentags-Überschriften,
+  Blöcke über fette Schrift, „KW: 42-47“ + Jahr aus dem Dateinamen → Zeitraum, Stoß-Serien („4x5 + 6/4-Sprung+ 6,8kg“),
+  Übungen („Reißen 4x3“, mehrere Übungen + „je 4x8“), Ziele („(0,70 m/s - VL: 30%)“). Alles andere bleibt Text.
+  Vorschau zeigt pro Tag die erkannten Blöcke; Scans ohne Text werden erkannt und abgelehnt.
+  Geprüft mit den 4 echten Trainer-PDFs (Ergebnis identisch mit der Handabschrift).
 - **Plandatei** (`ringbuch-plan`, JSON, Namen statt IDs): Import mit Vorschau (neue Übungen, Technikvarianten,
   Kugelgewichte; gleicher Name + Startdatum ersetzt), Export einzelner oder aller Pläne.
 - **„Heute laut Plan“** auf Dashboard und Planseite, mit Vor/Zurück, Startknöpfen für Stoß- und Krafteinheit.
@@ -76,9 +83,9 @@ Enode-CSV-Import (blockiert: Enode bietet Einzelsportlern keinen dokumentierten 
 |---|---|
 | `tsc -b` (strict) | ✅ 0 Fehler |
 | `oxlint` | ✅ 0 Fehler (nur Hook-Warnungen) |
-| Vitest | ✅ 91/91 (29 neu: LV-Profil, Zielbereich, Ziel-/VL-Status, Trefferquote, Top-Satz, Wochenvolumen, Plan-Auswahl nach Datum, ISO-Wochentag, Satz-Eingabe/Dezimalkomma, Satznummerierung, Doppel-Speicher, Löschen + Undo, Datums-Kaskade, Löschen-Kaskade, Plandatei Import/Ersetzen/Export, Fehlerfälle, Backup v2 + v1, **Migration Datenbank v1 → v2**) |
+| Vitest | ✅ 103/103 (12 neu für PDF-Erkennung; Phase 2a: 29 neu: LV-Profil, Zielbereich, Ziel-/VL-Status, Trefferquote, Top-Satz, Wochenvolumen, Plan-Auswahl nach Datum, ISO-Wochentag, Satz-Eingabe/Dezimalkomma, Satznummerierung, Doppel-Speicher, Löschen + Undo, Datums-Kaskade, Löschen-Kaskade, Plandatei Import/Ersetzen/Export, Fehlerfälle, Backup v2 + v1, **Migration Datenbank v1 → v2**) |
 | Produktionsbuild | ✅ (Hauptchunk weiterhin ~1 MB, da Dashboard + Recharts Startseite sind) |
-| Playwright E2E | ✅ 23 bestanden, 2 übersprungen auf 375/390/768/1280/1920 px – neu: Plan-Import → Heute laut Plan → Krafteinheit → Sätze (Ziel ✓/↓, ±2,5 kg, Validierung, Übungswechsel, Neuladen) → Abschluss → Detail → Analyse; Plan-Editor speichern/neu laden |
+| Playwright E2E | ✅ 28 bestanden, 2 übersprungen auf 375/390/768/1280/1920 px – neu: PDF-Import mit synthetischer PDF; Plan-Import → Heute laut Plan → Krafteinheit → Sätze (Ziel ✓/↓, ±2,5 kg, Validierung, Übungswechsel, Neuladen) → Abschluss → Detail → Analyse; Plan-Editor speichern/neu laden |
 | Visuelle Prüfung | Dashboard (Heute laut Plan), Kraft-Live, Kraft-Analyse, Plan-Editor bei 375 px im Demo-Modus |
 
 Nicht getestet: echtes Gerät, Plan-Export-Download per E2E.
