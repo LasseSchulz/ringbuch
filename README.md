@@ -4,6 +4,8 @@ Trainings-, Leistungs- und Analyseplattform für Kugelstoßen. Local-first Progr
 läuft im Browser, ist auf dem Handy installierbar, funktioniert offline und speichert alle Daten
 ausschließlich lokal (IndexedDB). Kein Konto, keine Cloud, keine Tracker.
 
+**Live:** <https://lasseschulz.github.io/ringbuch/>
+
 **Stand:** Phase 1 (Stoßtraining, Live-Modus, Historie, Dashboard, Analysen-Basis, Backup/Export, Offline).
 Details: [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
@@ -28,6 +30,10 @@ npm run icons        # App-Icons neu erzeugen
 ```
 
 ## Deployment
+
+Automatisch über GitHub Actions (`.github/workflows/deploy.yml`): Jeder Push auf `main` führt
+Typecheck, Unit-Tests und Build aus und veröffentlicht `dist/` auf GitHub Pages.
+
 
 `dist/` ist eine rein statische Seite (relative Pfade, Hash-Routing). Sie kann auf jedem statischen
 Hosting liegen: GitHub Pages, Netlify, Cloudflare Pages, Vercel oder eigener Webserver.

@@ -2,6 +2,11 @@
 
 _Stand: 17.12.2026 · Version 0.1.0 · Schema v1_
 
+## Deployment
+
+Live unter <https://lasseschulz.github.io/ringbuch/> (GitHub Pages, Repo `LasseSchulz/ringbuch`, öffentlich).
+Geprüft am 17.12.2026 mit Chromium: Seite lädt, Service Worker aktiv, Neuladen offline funktioniert.
+
 ## Aktuelle Phase
 
 **Phase 1 – Core Application: abgeschlossen.** Nächste: Phase 2 (Strength & Recovery).
