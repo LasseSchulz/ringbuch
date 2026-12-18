@@ -145,7 +145,7 @@ export async function seedDemoData(): Promise<void> {
       target: { sets: 2, reps: 3, distanceCm: 2000, loadG: 5000, timeMs: null },
       runs: Array.from({ length: 6 }, (_, i) => {
         const t = base + i * 0.015 + Math.abs(gauss()) * 0.03
-        return { set: i < 3 ? 1 : 2, distanceCm: 2000, timeMs: Math.round(t * 100) * 10, topSpeedMps: Math.round((25.3 / t) * 100) / 100, loadG: 5000, splitDistanceCm: null, splitTimeMs: null }
+        return { set: i < 3 ? 1 : 2, distanceCm: 2000, timeMs: Math.round(t * 100) * 10, topSpeedMps: Math.round((25.3 / t) * 100) / 100, loadG: 5000 }
       }),
     })
   }

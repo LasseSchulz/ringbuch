@@ -89,6 +89,7 @@ export function TodayPlan({ className }: { className?: string }) {
                 </li>
               ))}
             </ul>
+            {!trainer && sprint && offset > 0 && <p className="mt-4 text-xs text-fg-3">Sprints kannst du ab dem Trainingstag eintragen.</p>}
             {!trainer && (hasThrows || strengthItems.length > 0 || (sprint && offset <= 0)) && (
               <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
                 {hasThrows && (

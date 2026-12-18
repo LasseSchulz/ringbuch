@@ -58,10 +58,11 @@ Vergleichbar sind nur Läufe mit gleicher Strecke und gleichem Widerstand.
 
 | Kennzahl | Definition |
 |---|---|
+| Top-Speed | höchste Geschwindigkeit (m/s) laut 1080. Wichtigste Kennzahl für Athlet und Trainer, die Zeit hängt von mehr Faktoren ab. |
 | Bestzeit | kürzeste Zeit. |
 | Ø über Bestzeit | (Ø Zeit / Bestzeit des Tages − 1) × 100, ab 3 Läufen. |
 | Anderes Gewicht | erfasster Widerstand ≠ Plan. Läufe ohne Angabe zählen nicht. |
-| Wert in Klammern | z. B. „20,0 (5,0) m · 3,77 (0,74) s“: wird gespeichert, aber nicht ausgewertet. Bedeutung nicht bestätigt. |
+| Wert in Klammern | z. B. „3,77 (0,74) s“ = erste 5 m. Wird auf Wunsch des Athleten nicht übernommen. |
 
 ## Trainingsblöcke
 

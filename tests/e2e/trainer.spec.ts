@@ -96,7 +96,7 @@ test('trainer: access, own start page, plan notes, competition, blocks, end of a
   await t.getByRole('dialog').getByLabel('Übung', { exact: true }).selectOption({ label: 'Kniebeuge' })
   await t.getByRole('dialog').getByLabel('Text').fill('Tiefe sauber halten')
   await t.getByRole('dialog').getByRole('button', { name: 'Speichern', exact: true }).click()
-  await expect(t.getByText('Tiefe sauber halten')).toBeVisible()
+  await expect(t.getByRole('list').getByText('Tiefe sauber halten')).toBeVisible()
   await noSideScroll(t)
   await t.screenshot({ path: info.outputPath('trainer-plan.png'), fullPage: true })
 

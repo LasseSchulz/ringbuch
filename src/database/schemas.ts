@@ -243,8 +243,6 @@ export const sprintSessionSchema = z.object({
         timeMs: sprintTime,
         topSpeedMps: z.number().min(0.5, 'Höchstgeschwindigkeit 0,5–13 m/s').max(13, 'Höchstgeschwindigkeit 0,5–13 m/s').nullable(),
         loadG: sprintLoad.nullable(),
-        splitDistanceCm: z.number().int().min(1).max(10_000).nullable(),
-        splitTimeMs: z.number().int().min(1).max(30_000).nullable(),
       }),
     )
     .min(1, 'Mindestens ein Lauf mit Zeit')

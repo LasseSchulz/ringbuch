@@ -302,9 +302,6 @@ export interface SprintRun {
   topSpeedMps: number | null
   /** Resistance of the machine. null = not recorded, 0 = without resistance. */
   loadG: number | null
-  /** Second value the 1080 software shows in brackets for some runs, e.g. 5 m in 0.74 s. */
-  splitDistanceCm: number | null
-  splitTimeMs: number | null
 }
 
 /** Resisted sprints of one training day (1080 Sprint). */

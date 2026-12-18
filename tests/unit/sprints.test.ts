@@ -10,7 +10,7 @@ import { cut, flatten, viewToSource } from '@/services/sprintPhoto/image'
 import { findGrid, findRows, parseRuns, readCell, toLayout, type LayoutWord, type OcrWord } from '@/services/sprintPhoto/parse'
 import type { SprintRun, SprintSession, TrainingPlan } from '@/types/entities'
 
-const run = (timeMs: number, p: Partial<SprintRun> = {}): SprintRun => ({ set: 1, distanceCm: 2000, timeMs, topSpeedMps: null, loadG: 10_000, splitDistanceCm: null, splitTimeMs: null, ...p })
+const run = (timeMs: number, p: Partial<SprintRun> = {}): SprintRun => ({ set: 1, distanceCm: 2000, timeMs, topSpeedMps: null, loadG: 10_000, ...p })
 const day = (localDate: string, runs: SprintRun[], p: Partial<SprintSession> = {}): SprintSession => ({ id: localDate, athleteId: 'a', createdAt: '', updatedAt: '', localDate, runs, target: null, source: 'manual', notes: null, ...p })
 
 describe('planned sprints', () => {
@@ -42,7 +42,7 @@ describe('analysis', () => {
     expect(checkSprint(s[0].runs, t)).toEqual({ planned: 6, done: 3, otherLoad: 3, otherDistance: 0, inTime: 1 })
     expect(checkSprint([run(3600, { loadG: null })], { ...t, timeMs: null })).toMatchObject({ otherLoad: 0, inTime: null })
     expect(checkSprint(s[0].runs, null)).toBeNull()
-    expect(sprintGroups([run(3800, { topSpeedMps: 6.7 }), run(3700)])[0].topSpeed).toBe(6.7)
+    expect(sprintGroups([run(3800, { topSpeedMps: 6.7 }), run(3700)])[0]).toMatchObject({ topSpeed: 6.7, meanSpeed: 6.7 })
   })
   it('counts sprint days of a block', () => {
     const days = emptyPlanDays()
@@ -87,10 +87,10 @@ describe('storage', () => {
 
 describe('photo', () => {
   it('reads cells, adds a lost decimal separator and rejects nonsense', () => {
-    expect(readCell('4,05 s', 'time')).toEqual({ value: 4.05, split: null, weight: 2 })
-    expect(readCell('372s', 'time')).toEqual({ value: 3.72, split: null, weight: 1 })
-    expect(readCell('3,77 (0,74) s', 'time')).toEqual({ value: 3.77, split: 0.74, weight: 2 })
-    expect(readCell('20,0 (5,0) m', 'dist')).toEqual({ value: 20, split: 5, weight: 2 })
+    expect(readCell('4,05 s', 'time')).toEqual({ value: 4.05, weight: 2 })
+    expect(readCell('372s', 'time')).toEqual({ value: 3.72, weight: 1 })
+    expect(readCell('3,77 (0,74) s', 'time')).toEqual({ value: 3.77, weight: 2 })
+    expect(readCell('20,0 (5,0) m', 'dist')).toEqual({ value: 20, weight: 2 })
     expect(readCell('2000m', 'dist')?.value).toBe(20)
     expect(readCell('100kg', 'load')?.value).toBe(10)
     expect(readCell('99,99', 'speed')).toBeNull()

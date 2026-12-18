@@ -6,7 +6,7 @@ import {
 } from '@/database/schemas'
 import { nowIso } from '@/utils/id'
 
-export const APP_VERSION = '0.6.0'
+export const APP_VERSION = '0.6.1'
 
 const STRICT: Partial<Record<BackupTable, { safeParse: (v: unknown) => { success: boolean; error?: { issues: { message: string; path: PropertyKey[] }[] } } }>> = {
   settings: settingsSchema,

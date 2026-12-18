@@ -21,19 +21,16 @@ interface Row {
   load: string
   time: string
   speed: string
-  split: Pick<SprintRun, 'splitDistanceCm' | 'splitTimeMs'>
   /** Read from the photo without certainty; cleared when the user edits the cell. */
   check: Cell[]
 }
 
-const NO_SPLIT = { splitDistanceCm: null, splitTimeMs: null }
 const text = (v: number | null, digits: number, min = 0) => (v === null ? '' : v.toLocaleString('de-DE', { minimumFractionDigits: min, maximumFractionDigits: digits, useGrouping: false }))
 const toRow = (r: Omit<SprintRun, 'distanceCm' | 'timeMs'> & { distanceCm: number | null; timeMs: number | null }, check: Cell[] = []): Row => ({
-  set: r.set, dist: text(r.distanceCm === null ? null : r.distanceCm / 100, 2), load: text(r.loadG === null ? null : r.loadG / 1000, 2), time: text(r.timeMs === null ? null : r.timeMs / 1000, 2, 2), speed: text(r.topSpeedMps, 2, 2),
-  split: { splitDistanceCm: r.splitDistanceCm, splitTimeMs: r.splitTimeMs }, check,
+  set: r.set, dist: text(r.distanceCm === null ? null : r.distanceCm / 100, 2), load: text(r.loadG === null ? null : r.loadG / 1000, 2), time: text(r.timeMs === null ? null : r.timeMs / 1000, 2, 2), speed: text(r.topSpeedMps, 2, 2), check,
 })
 const planRows = (t: SprintTarget | null): Row[] =>
-  Array.from({ length: t ? Math.min(60, t.sets * t.reps) : 3 }, (_, i) => toRow({ set: t ? Math.floor(i / t.reps) + 1 : 1, distanceCm: t?.distanceCm ?? null, loadG: t?.loadG ?? null, timeMs: null, topSpeedMps: null, ...NO_SPLIT }))
+  Array.from({ length: t ? Math.min(60, t.sets * t.reps) : 3 }, (_, i) => toRow({ set: t ? Math.floor(i / t.reps) + 1 : 1, distanceCm: t?.distanceCm ?? null, loadG: t?.loadG ?? null, timeMs: null, topSpeedMps: null }))
 
 /** Like the velocity fields in the weight room: "377" means 3,77. */
 const hundredths = (s: string) => (/^\d{3}$/.test(s.trim()) ? `${s.trim()[0]},${s.trim().slice(1)}` : s)
@@ -107,7 +104,7 @@ export function SprintDialog({ session, date: startDate, onClose }: { session: S
       }
     })
 
-  const setCell = (i: number, key: Cell, value: string) => setRows(rows.map((r, k) => (k === i ? { ...r, [key]: value, check: r.check.filter((c) => c !== key), ...((key === 'dist' || key === 'time') && { split: NO_SPLIT }) } : r)))
+  const setCell = (i: number, key: Cell, value: string) => setRows(rows.map((r, k) => (k === i ? { ...r, [key]: value, check: r.check.filter((c) => c !== key) } : r)))
   const bad = (s: string, c: (typeof COLS)[number]) => {
     const v = parseDecimal(s)
     return v === undefined || (v !== null && (v < c.min || v > c.max))
@@ -117,7 +114,7 @@ export function SprintDialog({ session, date: startDate, onClose }: { session: S
   const error = wrong ? `${wrong.label} zwischen ${wrong.min.toLocaleString('de-DE')} und ${wrong.max} ${wrong.unit} eintragen.` : null
   const ms = (s: string) => { const v = parseDecimal(s); return v == null ? null : Math.round(v * 1000) }
   const runs: SprintRun[] = error ? [] : filled.map((r) => ({
-    set: r.set, distanceCm: Math.round(parseDecimal(r.dist)! * 100), timeMs: ms(r.time)!, topSpeedMps: parseDecimal(r.speed) ?? null, loadG: ms(r.load), ...r.split,
+    set: r.set, distanceCm: Math.round(parseDecimal(r.dist)! * 100), timeMs: ms(r.time)!, topSpeedMps: parseDecimal(r.speed) ?? null, loadG: ms(r.load),
   }))
   const c = checkSprint(runs, target)
   const badTarget = bad(targetTime, COLS[2])
@@ -192,8 +189,8 @@ export function SprintDialog({ session, date: startDate, onClose }: { session: S
             })}
           </ul>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Button size="sm" disabled={rows.length >= 60} onClick={() => { const l = rows[rows.length - 1]; setRows([...rows, { ...l, time: '', speed: '', split: NO_SPLIT, check: [] }]) }}><Plus size={14} /> Lauf</Button>
-            <Button size="sm" disabled={rows.length >= 60} onClick={() => { const l = rows[rows.length - 1]; setRows([...rows, { ...l, set: l.set + 1, time: '', speed: '', split: NO_SPLIT, check: [] }]) }}><Plus size={14} /> Serie</Button>
+            <Button size="sm" disabled={rows.length >= 60} onClick={() => { const l = rows[rows.length - 1]; setRows([...rows, { ...l, time: '', speed: '', check: [] }]) }}><Plus size={14} /> Lauf</Button>
+            <Button size="sm" disabled={rows.length >= 60} onClick={() => { const l = rows[rows.length - 1]; setRows([...rows, { ...l, set: l.set + 1, time: '', speed: '', check: [] }]) }}><Plus size={14} /> Serie</Button>
             {error && <p className="text-xs text-danger" role="alert">{error}</p>}
           </div>
         </div>

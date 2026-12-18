@@ -42,6 +42,8 @@ export interface SprintGroup {
   /** How much slower the average is than the best run, in percent. null with fewer than 3 runs. */
   dropPct: number | null
   topSpeed: number | null
+  /** Average of the top speeds of all runs. */
+  meanSpeed: number | null
 }
 
 export function sprintGroups(runs: SprintRun[]): SprintGroup[] {
@@ -52,7 +54,7 @@ export function sprintGroups(runs: SprintRun[]): SprintGroup[] {
     const best = Math.min(...ts)
     const avg = mean(ts)!
     const vs = rs.map((r) => r.topSpeedMps).filter((v): v is number => v !== null)
-    return { key, distanceCm: rs[0].distanceCm, loadG: rs[0].loadG, runs: rs, best, mean: avg, dropPct: rs.length >= 3 ? (avg / best - 1) * 100 : null, topSpeed: vs.length ? Math.max(...vs) : null }
+    return { key, distanceCm: rs[0].distanceCm, loadG: rs[0].loadG, runs: rs, best, mean: avg, dropPct: rs.length >= 3 ? (avg / best - 1) * 100 : null, topSpeed: vs.length ? Math.max(...vs) : null, meanSpeed: mean(vs) }
   })
 }
 

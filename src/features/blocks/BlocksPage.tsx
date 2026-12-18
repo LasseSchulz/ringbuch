@@ -11,7 +11,7 @@ import { ChipSelect } from '@/components/ui/Chips'
 import { Field, Select } from '@/components/ui/Form'
 import { Badge, Delta, EmptyState, KpiCard, PageHeader } from '@/components/ui/misc'
 import { exerciseName, kwRange } from '@/features/plan/format'
-import { fmtSec, fmtSprint } from '@/features/sprints/format'
+import { fmtSec, fmtSpeed, fmtSprint } from '@/features/sprints/format'
 import { techLabel } from '@/features/throwing/helpers'
 import { useAppData } from '@/hooks/useAppData'
 import { useBlockReports } from './useBlockReports'
@@ -97,14 +97,14 @@ function BlockDetail({ r }: { r: BlockReport }) {
 
       {r.sprints.length > 0 && (
         <Card>
-          <CardHeader title="Sprints im Block" subtitle={`Je Strecke und Widerstand${r.sprint.planned ? ` · Sprinttage laut Plan ${ratio(r.sprint)}` : ''}`} />
+          <CardHeader title="Sprints im Block" subtitle={`Höchstgeschwindigkeit je Strecke und Widerstand${r.sprint.planned ? ` · Sprinttage laut Plan ${ratio(r.sprint)}` : ''}`} />
           <div className="overflow-x-auto px-2 pb-3">
             <table className="num w-full min-w-[36rem] text-sm">
-              <thead className="text-xs text-fg-3"><tr><Th left>Sprint</Th><Th>Tage</Th><Th>Läufe</Th><Th>Beste Zeit</Th><Th>Ø erster Tag</Th><Th>Ø letzter Tag</Th><Th>Top-Speed</Th></tr></thead>
+              <thead className="text-xs text-fg-3"><tr><Th left>Sprint</Th><Th>Tage</Th><Th>Läufe</Th><Th>Top-Speed</Th><Th>Erster Tag</Th><Th>Letzter Tag</Th><Th>Beste Zeit</Th></tr></thead>
               <tbody>
                 {r.sprints.map((s) => (
                   <tr key={s.key} className="border-t border-line">
-                    <Td left strong>{fmtSprint(s)}</Td><Td>{s.days}</Td><Td>{s.runs}</Td><Td strong>{fmtSec(s.best)} s</Td><Td>{s.days > 1 ? `${fmtSec(s.first.mean)} s` : '–'}</Td><Td>{fmtSec(s.last.mean)} s</Td><Td>{s.topSpeed === null ? '–' : `${fmtMps(s.topSpeed)} m/s`}</Td>
+                    <Td left strong>{fmtSprint(s)}</Td><Td>{s.days}</Td><Td>{s.runs}</Td><Td strong>{fmtSpeed(s.topSpeed)}</Td><Td>{s.days > 1 ? fmtSpeed(s.first.topSpeed) : '–'}</Td><Td>{fmtSpeed(s.last.topSpeed)}</Td><Td strong>{fmtSec(s.best)} s</Td>
                   </tr>
                 ))}
               </tbody>

@@ -2,8 +2,7 @@ import { AlertTriangle } from 'lucide-react'
 import { checkSprint, sprintGroups } from '@/analytics/sprints'
 import type { SprintSession } from '@/types/entities'
 import { cn } from '@/utils/cn'
-import { fmtMps, fmtPct } from '@/utils/units'
-import { fmtSec, fmtSprint, fmtTarget } from './format'
+import { fmtSec, fmtSpeed, fmtSprint, fmtTarget } from './format'
 
 /** All runs of a day with the comparison to the plan. */
 export function SprintRuns({ session: s }: { session: SprintSession }) {
@@ -22,21 +21,26 @@ export function SprintRuns({ session: s }: { session: SprintSession }) {
       {groups.map((g) => (
         <p key={g.key}>
           <span className="font-medium">{fmtSprint(g)}</span>
-          <span className="text-fg-2"> · Beste <span className="font-medium text-fg">{fmtSec(g.best)} s</span> · Ø {fmtSec(g.mean)} s{g.topSpeed !== null && ` · Top-Speed ${fmtMps(g.topSpeed)} m/s`}{g.dropPct !== null && ` · Ø ${fmtPct(g.dropPct, 1)} über Bestzeit`}</span>
+          <span className="text-fg-2">{g.topSpeed !== null && <> · Top-Speed <span className="font-medium text-fg">{fmtSpeed(g.topSpeed)}</span></>} · Beste Zeit <span className="font-medium text-fg">{fmtSec(g.best)} s</span></span>
         </p>
       ))}
-      <ol className="space-y-1">
-        {sets.map((set) => (
-          <li key={set} className="flex flex-wrap gap-x-3 gap-y-1">
-            {sets.length > 1 && <span className="text-fg-3">Serie {set}</span>}
+      {sets.map((set) => (
+        <div key={set}>
+          {sets.length > 1 && <div className="mb-1 text-xs text-fg-3">Serie {set}</div>}
+          <ol className="flex flex-wrap gap-1.5">
             {s.runs.filter((r) => r.set === set).map((r, i) => {
-              const isBest = groups.some((g) => g.best === r.timeMs && g.runs.includes(r))
-              const title = [`Lauf ${i + 1}`, fmtSprint(r), r.topSpeedMps !== null && `Top-Speed ${fmtMps(r.topSpeedMps)} m/s`, r.splitTimeMs !== null && r.splitDistanceCm !== null && `in Klammern: ${r.splitDistanceCm / 100} m in ${fmtSec(r.splitTimeMs)} s`].filter(Boolean).join(' · ')
-              return <span key={i} title={title} className={cn(isBest ? 'font-semibold text-success' : s.target?.timeMs && r.timeMs > s.target.timeMs ? 'text-warning' : '')}>{fmtSec(r.timeMs)}</span>
+              const g = groups.find((x) => x.runs.includes(r))!
+              const fastest = r.topSpeedMps !== null && r.topSpeedMps === g.topSpeed
+              return (
+                <li key={i} aria-label={`Lauf ${i + 1}`} title={fmtSprint(r)} className={cn('min-w-[5.25rem] rounded-lg border px-2 py-1', fastest ? 'border-success/50' : 'border-line')}>
+                  {r.topSpeedMps !== null && <div className={cn('font-medium', fastest && 'text-success')}>{fmtSpeed(r.topSpeedMps)}</div>}
+                  <div className={cn(r.topSpeedMps === null ? 'font-medium' : 'text-xs text-fg-2', s.target?.timeMs && r.timeMs > s.target.timeMs && 'text-warning')}>{fmtSec(r.timeMs)} s</div>
+                </li>
+              )
             })}
-          </li>
-        ))}
-      </ol>
+          </ol>
+        </div>
+      ))}
       {s.target && <p className="text-xs text-fg-2">Plan: {fmtTarget(s.target)}{c?.inTime !== null && c && ` · ${c.inTime}/${c.done} Läufe in der Zielzeit`}</p>}
       {warnings.length > 0 && <p className="flex items-start gap-1.5 text-xs text-warning"><AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden /> {warnings.join(' · ')}</p>}
       {s.notes && <p className="whitespace-pre-line text-fg-2">„{s.notes}“</p>}

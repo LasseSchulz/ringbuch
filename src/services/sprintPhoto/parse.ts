@@ -19,9 +19,6 @@ export interface ParsedRun {
   timeMs: number | null
   topSpeedMps: number | null
   loadG: number | null
-  /** Second value in brackets, e.g. "20,0 (5,0) m · 3,77 (0,74) s". */
-  splitDistanceCm: number | null
-  splitTimeMs: number | null
   /** Cells the user has to check. */
   check: SprintColumn[]
 }
@@ -110,8 +107,6 @@ export const fromLayout = (g: Grid, u: number, v: number) => {
 
 interface Reading {
   value: number
-  /** Value in brackets. */
-  split: number | null
   /** 2 = decimal separator was read, 1 = it was missing and had to be added. */
   weight: number
 }
@@ -131,14 +126,13 @@ export function readCell(text: string, col: SprintColumn): Reading | null {
   const t = text.replace(/[Oo](?=[\d.,)]|$)/g, '0').replace(/(?<=[\d(])[lI|](?=[\d.,])/g, '1')
   if (col === 'no') {
     const d = t.match(/^\D*(\d{1,2})\D*$/)?.[1]
-    return d && Number(d) > 0 ? { value: Number(d), split: null, weight: 2 } : null
+    return d && Number(d) > 0 ? { value: Number(d), weight: 2 } : null
   }
+  // "20,0 (5,0) m" · "3,77 (0,74) s": the brackets hold the first 5 m, the athlete does not need them
   const [main, rest] = t.split(/[({[]/, 2)
-  const hasSplit = rest !== undefined && /\d/.test(rest)
-  const r = decimal(main, col === 'load' ? 1 : col === 'dist' ? (hasSplit ? 1 : 2) : 2)
+  const r = decimal(main, col === 'load' ? 1 : col === 'dist' ? (rest !== undefined && /\d/.test(rest) ? 1 : 2) : 2)
   if (!r || r.value < LIMITS[col][0] || r.value > LIMITS[col][1]) return null
-  const split = hasSplit && (col === 'dist' || col === 'time') ? decimal(rest, col === 'dist' ? 1 : 2) : null
-  return { value: r.value, split: split && split.value < r.value ? split.value : null, weight: r.weight }
+  return r
 }
 
 export interface LayoutWord {
@@ -189,24 +183,20 @@ export function parseRuns(words: LayoutWord[], rows: number[], poor = false): Pa
       })
     const check: SprintColumn[] = []
     const pick = (col: SprintColumn) => {
-      const all = cell(col)
-      const r = vote(all)
+      const r = vote(cell(col))
       if (!r?.sure && col !== 'no') check.push(col)
-      const split = r && vote(all.filter((x) => x.value === r.value && x.split !== null).map((x) => ({ value: x.split!, weight: x.weight })))
-      return { value: r?.value ?? null, split: split?.value ?? null }
+      return r?.value ?? null
     }
     const [no, dist, time, speed, load] = (['no', 'dist', 'time', 'speed', 'load'] as const).map(pick)
-    if (dist.value === null && time.value === null) continue
+    if (dist === null && time === null) continue
     // The fastest moment can never be slower than the average of the whole run.
-    if (dist.value !== null && time.value !== null) {
-      const avg = dist.value / time.value
+    if (dist !== null && time !== null) {
+      const avg = dist / time
       if (avg > 12 || avg < 1) check.push('time')
-      else if (speed.value !== null && speed.value < avg * 0.98) check.push('time', 'speed')
+      else if (speed !== null && speed < avg * 0.98) check.push('time', 'speed')
     }
-    const both = dist.split !== null && time.split !== null
     runs.push({
-      no: no.value, set: 1, distanceCm: times(dist.value, 100), timeMs: times(time.value, 1000), topSpeedMps: speed.value, loadG: times(load.value, 1000),
-      splitDistanceCm: both ? times(dist.split, 100) : null, splitTimeMs: both ? times(time.split, 1000) : null, check: [...new Set(check)],
+      no, set: 1, distanceCm: times(dist, 100), timeMs: times(time, 1000), topSpeedMps: speed, loadG: times(load, 1000), check: [...new Set(check)],
     })
   }
   // A blurred photo: do not trust the cells that happen to agree either.

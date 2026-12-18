@@ -1,6 +1,6 @@
 # PROJECT_STATUS
 
-_Stand: 18.12.2026 · Version 0.6.0 · Schema v6_
+_Stand: 18.12.2026 · Version 0.6.1 · Schema v6_
 
 ## Deployment
 
@@ -26,7 +26,8 @@ Enode-CSV-Import (blockiert: Enode bietet Einzelsportlern keinen dokumentierten 
   Plan-Abgleich. Auch im Tagesplan, auf der Trainer-Startseite und in den Trainingsblöcken.
 - Geprüft mit einem echten Foto (liegt nicht im Repo): alle 5 Läufe richtig, auch gedreht, dunkel, verkleinert. Stark unscharfe Bilder
   werden komplett zum Prüfen markiert. Online und offline in Chromium getestet.
-- **Offen:** Test in Safari auf dem iPhone. Echtes Bild mit zwei Serien (bisher nur nachgezeichnet). Bedeutung der Klammerwerte.
+- Auf dem iPhone vom Athleten bestätigt. v0.6.1: Top-Speed als Hauptkennzahl, Klammerwerte (erste 5 m) werden nicht übernommen.
+- **Offen:** Echtes Bild mit zwei Serien (bisher nur nachgezeichnet).
 
 ## Trainerzugang, Wettkämpfe, Notizen, Blöcke (v0.5.0)
 
