@@ -34,3 +34,7 @@ Einrichten: `setup.sql` erneut ausführen (Daten bleiben) → Konto unter Authen
 5. Projekt-URL und Publishable Key in `src/services/sync/config.ts` eintragen.
 
 Tests: `tests/unit/sync.test.ts` und `tests/e2e/sync.spec.ts` nutzen `tests/syncBackend.mjs` (echtes SQL in PGlite).
+
+## Schlaf und Kurz-Check
+
+Seit 0.7.0 blendet `setup.sql` diese Tabelle für Trainer aus. Bestehende Projekte müssen die Datei einmal neu ausführen. Daten bleiben erhalten.

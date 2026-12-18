@@ -113,7 +113,7 @@ async function pullAll(t: SyncTransport, after: number) {
   }
 }
 
-const TRAINING_TABLES = ['sessions', 'throws', 'strengthSessions', 'strengthSets', 'jumpTests', 'sprintSessions', 'plans', 'competitions', 'coachNotes'] as const
+const TRAINING_TABLES = ['sessions', 'throws', 'strengthSessions', 'strengthSets', 'jumpTests', 'sprintSessions', 'checkIns', 'plans', 'competitions', 'coachNotes'] as const
 /** False for a profile that was only set up and never used. */
 export async function hasTrainingData(db: RingbuchDB): Promise<boolean> {
   for (const t of TRAINING_TABLES) if ((await db.table(t).count()) > 0) return true
@@ -130,11 +130,13 @@ export interface SyncResult {
 /**
  * One complete sync. `owner` is the account id; another account than last time starts from scratch.
  * `trainer`: the data belongs to an athlete, only TRAINER_TABLES are sent.
+ * `hold`: tables that stay on this device for now and are sent later.
  * `replaceLocal`: discard the data of this device and take over the cloud data (only after confirmation).
  */
-export async function syncOnce(db: RingbuchDB, transport: SyncTransport, owner: string, opts: { replaceLocal?: boolean; trainer?: boolean; now?: () => number } = {}): Promise<SyncResult> {
+export async function syncOnce(db: RingbuchDB, transport: SyncTransport, owner: string, opts: { replaceLocal?: boolean; trainer?: boolean; hold?: readonly string[]; now?: () => number } = {}): Promise<SyncResult> {
   const now = opts.now ?? Date.now
   const trainer = opts.trainer ?? false
+  const held = (tbl: string) => (trainer && !TRAINER_TABLES.includes(tbl)) || (opts.hold?.includes(tbl) ?? false)
   let meta = await db.syncMeta.get('sync')
   if (meta && meta.owner !== owner) {
     await resetSyncState(db)
@@ -211,7 +213,7 @@ export async function syncOnce(db: RingbuchDB, transport: SyncTransport, owner: 
     // what is different from the last synced version now has to be sent
     const out: { item: PushItem; hash: string | null }[] = []
     for (const [key, { tbl, row }] of local) {
-      if (trainer && !TRAINER_TABLES.includes(tbl)) continue
+      if (held(tbl)) continue
       if (tbl === 'settings' && !row.onboardingDone) continue
       const s = states.get(key)
       const h = hashOf(tbl, row)
@@ -220,7 +222,7 @@ export async function syncOnce(db: RingbuchDB, transport: SyncTransport, owner: 
     for (const [key, s] of states) {
       if (s.hash === null || local.has(key) || key.startsWith('settings|')) continue
       const i = key.indexOf('|')
-      if (trainer && !TRAINER_TABLES.includes(key.slice(0, i))) continue
+      if (held(key.slice(0, i))) continue
       out.push({ hash: null, item: { tbl: key.slice(0, i), id: key.slice(i + 1), data: null, deleted: true, ts: changeTs(undefined, s, now()), schema: SCHEMA_VERSION } })
     }
     return out

@@ -1,4 +1,4 @@
-import { FileUp, LineChart, BarChart3, Database, Dumbbell, Activity, HeartPulse, LayoutDashboard, Medal, NotebookPen, CalendarRange, Settings, Target, MoveVertical, Timer } from 'lucide-react'
+import { FileUp, LineChart, BarChart3, Database, Dumbbell, Activity, HeartPulse, LayoutDashboard, Medal, CalendarRange, Settings, Target, MoveVertical, Timer } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 export interface NavItem {
@@ -16,6 +16,7 @@ export const NAV_MAIN: NavItem[] = [
   { to: '/wettkaempfe', label: 'Wettkämpfe', icon: Medal },
   { to: '/sprints', label: 'Sprints', icon: Timer },
   { to: '/sprungtests', label: 'Sprungtests', icon: MoveVertical },
+  { to: '/erholung', label: 'Erholung', icon: HeartPulse },
   { to: '/analysen', label: 'Analysen', icon: BarChart3 },
 ]
 
@@ -26,9 +27,10 @@ export const NAV_SYSTEM: NavItem[] = [
 
 /** Modules of later phases. Shown as roadmap only – they are not links and do not pretend to work. */
 export const ROADMAP: { label: string; phase: number; icon: LucideIcon }[] = [
-  { label: 'Recovery & Readiness', phase: 2, icon: HeartPulse },
   { label: 'Enode-CSV-Import (braucht Exportdatei)', phase: 2, icon: FileUp },
-  { label: 'Technik-Journal', phase: 3, icon: NotebookPen },
   { label: 'Erweiterte Analysen', phase: 4, icon: Activity },
   { label: 'Periodisierung & Belastungssteuerung', phase: 5, icon: LineChart },
 ]
+
+/** Pages that only the athlete has. */
+export const ATHLETE_ONLY = ['/erholung']

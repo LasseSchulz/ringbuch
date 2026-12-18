@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { RingbuchDB, setDbForTesting, SCHEMA_VERSION } from '@/database/db'
-import { createAthlete, getSettings, saveSeason, updateSettings } from '@/database/repositories'
+import { createAthlete, getSettings, saveSeason, startOver, updateSettings } from '@/database/repositories'
 import { createBackup, restoreBackup, analyzeBackup } from '@/services/backup'
 import { deletePlan, emptyPlanDays, savePlan } from '@/database/strength'
 import { canonical, syncOnce, type SyncTransport } from '@/services/sync/engine'
@@ -277,6 +277,43 @@ describe('trainer access', () => {
     await sync(phone)
     await syncOnce(again, be.transport((await be.as(uid, 'select member from public.sync_members'))[0].member, uid), uid, { trainer: true })
     expect(await name(again, s.id)).toBe('neu')
+  })
+
+  it('sleep and daily check reach the own devices but never the trainer', async () => {
+    const { syncT, trainer, tt, a } = await linked()
+    await phone.table('checkIns').add({ id: 'check-2026-12-18', athleteId: a.id, localDate: '2026-12-18', sleepMin: 400, updatedAt: '2026-12-18T06:00:00Z' })
+    // an older server setup would show them: keep them here
+    const hold = ['checkIns', 'complaints']
+    expect((await sync(phone, { hold })).sent).toBe(0)
+    expect(await phone.checkIns.count()).toBe(1)
+    expect((await be.as(uid, 'select public.sync_context() c'))[0].c.private).toEqual(hold)
+    expect((await sync(phone)).sent).toBe(1)
+    expect((await t.pull(0)).rows.some((r) => r.tbl === 'checkIns')).toBe(true)
+    expect((await tt.pull(0)).rows.some((r) => r.tbl === 'checkIns')).toBe(false)
+    expect(await be.as(trainer, `select id from public.sync_records where tbl = 'checkIns'`)).toEqual([])
+    await syncT()
+    expect(await mac.checkIns.count()).toBe(0)
+  })
+
+  it('starting over empties the trainer device too and keeps profile, seasons and access', async () => {
+    const { syncT, trainer } = await linked()
+    const season = (await phone.seasons.toArray())[0]
+    await phone.table('throws').add({ id: 'x', updatedAt: '2026-12-01T00:00:00Z' })
+    await phone.table('plans').add({ id: 'p', updatedAt: '2026-12-01T00:00:00Z' })
+    await sync(phone)
+    await syncT()
+    expect([await mac.throws.count(), await mac.plans.count()]).toEqual([1, 1])
+    setDbForTesting(phone)
+    await startOver()
+    await sync(phone)
+    await syncT()
+    for (const d of [phone, mac]) {
+      expect([await d.throws.count(), await d.plans.count()]).toEqual([0, 0])
+      expect(await d.seasons.get(season.id)).toBeDefined()
+      expect((await d.settings.get('app'))?.onboardingDone).toBe(true)
+    }
+    expect((await be.as(trainer, 'select public.sync_context() c'))[0].c.athlete).toBe(uid)
+    expect((await t.pull(0)).rows.filter((r) => ['throws', 'plans'].includes(r.tbl)).every((r) => r.deleted && r.data === null)).toBe(true)
   })
 
   it('the server refuses everything else from a trainer', async () => {

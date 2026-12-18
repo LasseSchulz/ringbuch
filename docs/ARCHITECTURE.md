@@ -20,7 +20,14 @@ services/*   ── Backup/Restore, CSV-Export, Demo-Daten
   Mehrere Jahre (≈ 50 000 Stöße) sind unkritisch. Ab Kraft-/Wiederholungsdaten (Phase 2)
   werden Abfragen pro Zeitraum/Index geladen.
 
-## Datenmodell (Schema v6)
+## Datenmodell (Schema v7)
+
+Schema v7 (0.7.0): `checkIns` (Schlaf und Kurz-Check, Id aus dem Datum) bekommt eine Oberfläche, Einheiten haben optional `wentWell`/`wentBadly`.
+`checkIns` ist privat: Die Server-Regel `trainer_reads_records` gibt sie Trainern nicht, und die App überträgt sie erst,
+wenn `sync_context` sie unter `private` meldet (neues `setup.sql`). Vorher bleiben sie auf dem Gerät.
+Apple Health: Web-Apps haben keinen Zugriff. Ein eigener Kurzbefehl kopiert die Messungen, `parseHealthSleep` liest die Zwischenablage.
+„Neu anfangen“ (`startOver`) leert alles außer Profil, Einstellungen, Übungen und Saisons, der Abgleich überträgt die Löschungen.
+
 
 Schema v6 (0.6.0) ergänzt `sprintSessions` (Läufe eingebettet, Planziel als Kopie). Planziele liest `parseSprintPlan` aus dem
 Text der Notizblöcke („1080 · 2x3x20m + 10kg“, optional „Ziel 3,80 s“).

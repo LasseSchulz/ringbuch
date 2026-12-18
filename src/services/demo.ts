@@ -5,7 +5,7 @@
 import { getDb } from '@/database/db'
 import { DEFAULT_EXERCISES, defaultSettings } from '@/database/defaults'
 import { emptyPlanDays } from '@/database/strength'
-import type { Exercise, PlanBlock, Season, SprintSession, StrengthSession, StrengthSet, Throw, TrainingPlan, TrainingSession } from '@/types/entities'
+import type { Exercise, PlanBlock, Season, DailyCheckIn, SprintSession, StrengthSession, StrengthSet, Throw, TrainingPlan, TrainingSession } from '@/types/entities'
 import { addDays, todayLocal } from '@/utils/dates'
 import { newId, nowIso } from '@/utils/id'
 
@@ -150,7 +150,21 @@ export async function seedDemoData(): Promise<void> {
     })
   }
 
-  await db.transaction('rw', [db.athletes, db.seasons, db.sessions, db.throws, db.settings, db.exercises, db.plans, db.strengthSessions, db.strengthSets, db.sprintSessions], async () => {
+  const checkIns: DailyCheckIn[] = []
+  for (let d = 100; d <= 160; d++) {
+    if (r() < 0.1) continue
+    const s = (base: number) => Math.min(5, Math.max(1, Math.round(base + gauss() * 0.8))) as 3
+    const sleepMin = Math.round(455 + gauss() * 40)
+    const date = addDays(start, d)
+    checkIns.push({ id: `check-${date}`, athleteId, createdAt: now, updatedAt: now, localDate: date, sleepMin, deepMin: null, remMin: null, awakeMin: null, sleepFrom: null, sleepTo: null, sleepSource: 'manual', sleepQuality: s(3.6), bodyFeel: s(3.4), soreness: s(3.1), mood: s(3.8), stress: s(3.5), notes: null })
+  }
+  for (const s of sessions.slice(-12)) {
+    if (r() < 0.6) s.wentWell = ['Druckbein aktiv gehalten', 'Rhythmus im Angleiten passt', 'Linke Seite lange geschlossen'][Math.floor(r() * 3)]
+    if (r() < 0.5) s.wentBadly = ['Zu früh aufgemacht', 'Abstoß zu flach', 'Beim Umspringen zu hoch'][Math.floor(r() * 3)]
+  }
+
+  await db.transaction('rw', [db.athletes, db.seasons, db.sessions, db.throws, db.settings, db.exercises, db.plans, db.strengthSessions, db.strengthSets, db.sprintSessions, db.checkIns], async () => {
+    await db.checkIns.bulkAdd(checkIns)
     await db.sprintSessions.bulkAdd(sprintSessions)
     await db.exercises.bulkAdd(exercises)
     await db.plans.add(plan)

@@ -5,6 +5,7 @@ import { Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer,
 import { useAppData } from '@/hooks/useAppData'
 import { TodayPlan } from '@/features/plan/TodayPlan'
 import { NextCompetition } from '@/features/competitions/CompetitionsPage'
+import { CheckInCard } from '@/features/recovery/CheckInCard'
 import { TrainerHome } from '@/features/coach/TrainerHome'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
@@ -100,6 +101,7 @@ export function Dashboard() {
           <span className="flex-1"><span className="font-semibold">Laufende Krafteinheit</span> seit {fmtDateShort(activeStrengthSession.localDate)} – antippen zum Fortsetzen</span>
         </Link>
       )}
+      <CheckInCard />
       <NextCompetition />
       <TodayPlan />
       {backupDue && (

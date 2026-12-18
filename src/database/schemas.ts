@@ -9,6 +9,8 @@ const scale5 = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), 
 const shortText = z.string().max(200)
 const longText = z.string().max(5000)
 
+const reflection = { wentWell: longText.nullable().optional(), wentBadly: longText.nullable().optional() }
+
 const base = { id, createdAt: iso, updatedAt: iso }
 const scoped = { ...base, athleteId: id }
 
@@ -38,6 +40,7 @@ export const seasonSchema = z
 
 export const sessionSchema = z.object({
   ...scoped,
+  ...reflection,
   localDate,
   startedAt: iso,
   endedAt: iso.nullable(),
@@ -160,6 +163,7 @@ export const planSchema = z
 
 export const strengthSessionSchema = z.object({
   ...scoped,
+  ...reflection,
   localDate,
   startedAt: iso,
   endedAt: iso.nullable(),
@@ -234,6 +238,7 @@ const sprintLoad = z.number().int().min(0).max(60_000, 'Widerstand höchstens 60
 const sprintTime = z.number().int().min(500, 'Zeit 0,5–30 s').max(30_000, 'Zeit 0,5–30 s')
 export const sprintSessionSchema = z.object({
   ...scoped,
+  ...reflection,
   localDate,
   runs: z
     .array(
@@ -249,6 +254,26 @@ export const sprintSessionSchema = z.object({
     .max(60),
   target: z.object({ sets: z.number().int().min(1).max(20), reps: z.number().int().min(1).max(50), distanceCm: sprintDistance, loadG: sprintLoad.nullable(), timeMs: sprintTime.nullable() }).nullable(),
   source: z.enum(['manual', 'photo']),
+  notes: longText.nullable(),
+})
+
+const minutes = z.number().int().min(0).max(1200)
+const clock = z.string().regex(/^\d{2}:\d{2}$/)
+export const checkInSchema = z.object({
+  ...scoped,
+  localDate,
+  sleepMin: z.number().int().min(0, 'Schlaf 0–20 Stunden').max(1200, 'Schlaf 0–20 Stunden').nullable(),
+  deepMin: minutes.nullable(),
+  remMin: minutes.nullable(),
+  awakeMin: minutes.nullable(),
+  sleepFrom: clock.nullable(),
+  sleepTo: clock.nullable(),
+  sleepSource: z.enum(['manual', 'health']).nullable(),
+  sleepQuality: scale5.nullable(),
+  bodyFeel: scale5.nullable(),
+  soreness: scale5.nullable(),
+  mood: scale5.nullable(),
+  stress: scale5.nullable(),
   notes: longText.nullable(),
 })
 

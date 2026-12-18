@@ -5,10 +5,13 @@ import type {
   StrengthSession, TestDefinition, TestResult, Throw, TrainingBlock, TrainingPlan, TrainingSession,
 } from '@/types/entities'
 
-export const SCHEMA_VERSION = 6
+export const SCHEMA_VERSION = 7
 
 /** Tables a trainer may change. The server enforces the same list (supabase/setup.sql). */
 export const TRAINER_TABLES: readonly string[] = ['plans', 'competitions', 'coachNotes', 'exercises', 'settings']
+
+/** Private to the athlete. The server hides these tables from trainers (supabase/setup.sql). */
+export const PRIVATE_TABLES: readonly string[] = ['checkIns', 'complaints']
 
 /** Last synced version of a record. `hash` null = deleted. Device-local, never part of a backup. */
 export interface SyncState {
@@ -107,6 +110,8 @@ export class RingbuchDB extends Dexie {
     this.version(6).stores({
       sprintSessions: 'id, athleteId, localDate',
     })
+    // 0.7.0: daily check (table reserved since v1, never used before) and optional `wentWell`/`wentBadly` on sessions.
+    this.version(7).stores({})
     this.installTrainerGuard()
   }
 

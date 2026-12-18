@@ -3,7 +3,7 @@
 --
 -- Jeder Datensatz der App liegt als JSON in einer Zeile und gehört genau einem Konto (owner).
 -- Row Level Security: ein Konto sieht und ändert nur eigene Zeilen. Ohne Anmeldung gibt es keinen Zugriff.
--- Trainer (sync_members) sehen die Daten des Athleten, der sie eingetragen hat. Schreiben dürfen sie nur
+-- Trainer (sync_members) sehen die Daten des Athleten, der sie eingetragen hat, außer Schlaf und Kurz-Check. Schreiben dürfen sie nur
 -- Pläne, Wettkämpfe, Trainernotizen, neue Übungen sowie Techniken und Kugelgewichte. Das prüft sync_push.
 
 create sequence if not exists public.sync_seq;
@@ -63,7 +63,8 @@ create policy trainer_reads_account on public.sync_accounts for select to authen
   using (exists (select 1 from public.sync_members m where m.owner = sync_accounts.owner and m.member = (select auth.uid())));
 drop policy if exists trainer_reads_records on public.sync_records;
 create policy trainer_reads_records on public.sync_records for select to authenticated
-  using (exists (select 1 from public.sync_members m where m.owner = sync_records.owner and m.member = (select auth.uid())));
+  using (tbl not in ('checkIns', 'complaints')
+    and exists (select 1 from public.sync_members m where m.owner = sync_records.owner and m.member = (select auth.uid())));
 
 revoke all on public.sync_accounts, public.sync_records, public.sync_members from anon, authenticated, public;
 revoke all on sequence public.sync_seq from anon, public;
@@ -156,6 +157,8 @@ declare
 begin
   if v_uid is null then raise exception 'not signed in' using errcode = '42501'; end if;
   return jsonb_build_object(
+    -- hidden from trainers by the policy trainer_reads_records; the app sends these tables only if they are listed here
+    'private', jsonb_build_array('checkIns', 'complaints'),
     'athlete', (select owner from public.sync_members where member = v_uid order by created_at limit 1),
     'trainers', (select coalesce(jsonb_agg(jsonb_build_object('id', member, 'email', email) order by created_at), '[]'::jsonb)
                  from public.sync_members where owner = v_uid));

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ChevronsLeft, ChevronsRight, CloudOff, Wifi, Plus, HardDriveDownload, Settings, Home, Target, Dumbbell, Menu, LineChart, FlaskConical, Lock } from 'lucide-react'
-import { NAV_MAIN, NAV_SYSTEM, ROADMAP } from './nav'
+import { ATHLETE_ONLY, NAV_MAIN, NAV_SYSTEM, ROADMAP } from './nav'
 import { useSync } from '@/features/sync/useSync'
 import { useAppData } from '@/hooks/useAppData'
 import { useOnline } from '@/hooks/useOnline'
@@ -34,7 +34,7 @@ export function AppShell() {
           {!collapsed && <span className="text-[15px] font-semibold tracking-[0.12em]">RINGBUCH</span>}
         </div>
         <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-2" aria-label="Hauptnavigation">
-          <NavGroup items={NAV_MAIN} collapsed={collapsed} />
+          <NavGroup items={trainer ? NAV_MAIN.filter((i) => !ATHLETE_ONLY.includes(i.to)) : NAV_MAIN} collapsed={collapsed} />
           <NavGroup items={NAV_SYSTEM} collapsed={collapsed} title="System" />
           {!collapsed && !trainer && (
             <div>
@@ -197,7 +197,7 @@ function BottomNav() {
       {label}
     </NavLink>
   )
-  const moreActive = ['/mehr', '/daten', '/einstellungen', '/plan', '/analysen', '/wettkaempfe', '/sprints', '/sprungtests', ...(trainer ? [] : ['/bloecke'])].some((p) => loc.pathname.startsWith(p))
+  const moreActive = ['/mehr', '/daten', '/einstellungen', '/plan', '/analysen', '/wettkaempfe', '/sprints', '/sprungtests', ...(trainer ? [] : ['/bloecke', '/erholung'])].some((p) => loc.pathname.startsWith(p))
   return (
     <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur-md lg:hidden" aria-label="Navigation">
       <div className="mx-auto flex h-16 max-w-lg items-stretch">
@@ -229,7 +229,7 @@ export function MorePage() {
     <div className="mx-auto max-w-lg space-y-6">
       <h1 className="text-xl font-semibold">Mehr</h1>
       <ul className="overflow-hidden rounded-2xl border border-line bg-surface">
-        {[...NAV_MAIN.filter((i) => ['/plan', '/wettkaempfe', '/sprints', '/sprungtests', '/analysen', ...(trainer ? [] : ['/bloecke'])].includes(i.to)), ...NAV_SYSTEM].map((i) => (
+        {[...NAV_MAIN.filter((i) => ['/plan', '/wettkaempfe', '/sprints', '/sprungtests', '/analysen', ...(trainer ? [] : ['/bloecke', '/erholung'])].includes(i.to)), ...NAV_SYSTEM].map((i) => (
           <li key={i.to} className="border-b border-line last:border-0">
             <Link to={i.to} className="flex h-14 items-center gap-3 px-4 text-sm font-medium hover:bg-surface-2">
               <i.icon size={18} className="text-fg-2" aria-hidden /> {i.label}

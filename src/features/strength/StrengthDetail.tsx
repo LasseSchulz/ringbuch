@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Copy, Pencil, Play, Trash2, X } from 'lucide-react'
 import { useAppData } from '@/hooks/useAppData'
 import { useAsyncAction } from '@/hooks/useAsyncAction'
+import { ReflectionView } from '@/components/shared/Reflection'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { ConfirmDialog } from '@/components/ui/Dialog'
@@ -134,6 +135,7 @@ export function StrengthDetail() {
           )
         })}
         {exIds.length === 0 && <EmptyState icon={X} title="Keine Übungen" text="Diese Einheit enthält noch keine Sätze." />}
+        {(session.wentWell || session.wentBadly) && <Card className="p-5"><ReflectionView of={session} className="space-y-1 text-sm" /></Card>}
         {session.notes && (
           <Card className="p-5 text-sm">
             <div className="mb-1 font-medium">Notizen</div>

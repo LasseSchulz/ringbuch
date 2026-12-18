@@ -16,11 +16,12 @@ import { downloadText } from '@/utils/csv'
 import { fmtDateTime } from '@/utils/dates'
 import { fmtNum } from '@/utils/units'
 import { TrainerCard } from '@/features/sync/TrainerCard'
+import { StartOverCard } from './StartOverCard'
 import { SyncCard } from '@/features/sync/SyncCard'
 import { useSync } from '@/features/sync/useSync'
 import { signOut } from '@/services/sync/manager'
 
-const TABLE_LABEL: Record<string, string> = { settings: 'Einstellungen', athletes: 'Profile', seasons: 'Saisons', sessions: 'Einheiten', throws: 'Stöße', plans: 'Trainingspläne', exercises: 'Übungen', strengthSessions: 'Krafteinheiten', strengthSets: 'Kraftsätze', jumpTests: 'Sprungtests', sprintSessions: 'Sprinteinheiten', competitions: 'Wettkämpfe', coachNotes: 'Notizen' }
+const TABLE_LABEL: Record<string, string> = { settings: 'Einstellungen', athletes: 'Profile', seasons: 'Saisons', sessions: 'Einheiten', throws: 'Stöße', plans: 'Trainingspläne', exercises: 'Übungen', strengthSessions: 'Krafteinheiten', strengthSets: 'Kraftsätze', jumpTests: 'Sprungtests', sprintSessions: 'Sprinteinheiten', checkIns: 'Kurz-Checks', competitions: 'Wettkämpfe', coachNotes: 'Notizen' }
 
 export function DataPage() {
   const { settings, sessions, throws, mode, today, trainer } = useAppData()
@@ -148,8 +149,10 @@ export function DataPage() {
         </CardBody>
       </Card>
 
+      <StartOverCard onBackup={() => void backup()} />
+
       <Card className="border-danger/40">
-        <CardHeader title="Alle Daten löschen" subtitle={mode === 'demo' ? 'Löscht die Demo-Datenbank' : 'Löscht alle Einheiten, Stöße, Saisons und Einstellungen auf diesem Gerät'} />
+        <CardHeader title={sync.signedIn ? 'Dieses Gerät leeren' : 'Alle Daten löschen'} subtitle={mode === 'demo' ? 'Löscht die Demo-Datenbank' : 'Löscht alle Einheiten, Stöße, Saisons und Einstellungen auf diesem Gerät'} />
         <CardBody>
           <Button variant="danger-outline" onClick={() => setWipeOpen(true)}><Trash2 size={16} /> Daten löschen …</Button>
         </CardBody>

@@ -64,6 +64,20 @@ Vergleichbar sind nur Läufe mit gleicher Strecke und gleichem Widerstand.
 | Anderes Gewicht | erfasster Widerstand ≠ Plan. Läufe ohne Angabe zählen nicht. |
 | Wert in Klammern | z. B. „3,77 (0,74) s“ = erste 5 m. Wird auf Wunsch des Athleten nicht übernommen. |
 
+## Erholung
+
+| Kennzahl | Definition |
+|---|---|
+| Schlaf | Minuten schlafend. Aus Apple Health: Summe von Kern, Tief, REM und „schlafend“, Überschneidungen einmal gezählt, ohne „wach“ und „im Bett“. Längster Schlaf, der am Tag des Checks endet. |
+| Kurz-Check | Mittel der Antworten (1–5, 5 = am besten), ab 3 Antworten. Eigenes Tagebuch, kein validierter Test und keine Diagnose. |
+| „zu sonst“ | Ø letzte 7 Tage gegen Ø der 28 Tage davor, ab 7 Werten. |
+
+## Woche für Woche und Saisons
+
+Je Woche der schwerste Satz, der beste Trainingsstoß (Kugel und Technik getrennt) und der höchste Top-Speed (Strecke und Widerstand getrennt).
+„Erste → letzte“ lässt Deload-Wochen weg. Bei gleichem Gewicht und gleichen Wiederholungen wird die Geschwindigkeit verglichen.
+Saisons nutzen dieselbe Auswertung über ihren Zeitraum, Wettkampf- und Trainingsbestleistungen bleiben getrennt.
+
 ## Trainingsblöcke
 
 Ein Block ist ein Trainingsplan. Jeder Tag gehört zum Plan, der ihn abdeckt (bei Überschneidung zum später begonnenen).

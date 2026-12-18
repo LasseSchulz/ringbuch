@@ -1,4 +1,5 @@
 import { AlertTriangle } from 'lucide-react'
+import { ReflectionView } from '@/components/shared/Reflection'
 import { checkSprint, sprintGroups } from '@/analytics/sprints'
 import type { SprintSession } from '@/types/entities'
 import { cn } from '@/utils/cn'
@@ -43,6 +44,7 @@ export function SprintRuns({ session: s }: { session: SprintSession }) {
       ))}
       {s.target && <p className="text-xs text-fg-2">Plan: {fmtTarget(s.target)}{c?.inTime !== null && c && ` · ${c.inTime}/${c.done} Läufe in der Zielzeit`}</p>}
       {warnings.length > 0 && <p className="flex items-start gap-1.5 text-xs text-warning"><AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden /> {warnings.join(' · ')}</p>}
+      <ReflectionView of={s} className="space-y-1" />
       {s.notes && <p className="whitespace-pre-line text-fg-2">„{s.notes}“</p>}
     </div>
   )

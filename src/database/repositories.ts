@@ -2,11 +2,11 @@
  * Data access layer. UI and services only talk to these functions, never to Dexie directly
  * (reads via hooks are the exception). A future sync backend (e.g. Supabase) can be added here.
  */
-import { getDb } from './db'
+import { BACKUP_TABLES, getDb } from './db'
 import { defaultSettings, COMPETITION_TYPE_KEY } from './defaults'
 import { athleteSchema, seasonSchema, sessionSchema, settingsSchema, throwSchema } from './schemas'
 import type {
-  AppSettings, AthleteProfile, Environment, Id, PlanRef, Scale5, Season, Throw, ThrowStatus, TrainingSession,
+  AppSettings, AthleteProfile, Environment, Id, PlanRef, Reflection, Scale5, Season, Throw, ThrowStatus, TrainingSession,
 } from '@/types/entities'
 import { newId, nowIso } from '@/utils/id'
 import { toLocalDate } from '@/utils/dates'
@@ -145,7 +145,7 @@ export async function updateSession(id: Id, patch: SessionPatch): Promise<Traini
 
 export async function completeSession(
   id: Id,
-  input: { durationMin: number | null; rpe: number | null; quality: Scale5 | null; focusTags: string[]; notes: string | null; type?: string; endedAt?: Date },
+  input: { durationMin: number | null; rpe: number | null; quality: Scale5 | null; focusTags: string[]; notes: string | null; type?: string; endedAt?: Date } & Reflection,
 ): Promise<TrainingSession> {
   return updateSession(id, {
     status: 'completed',
@@ -156,6 +156,23 @@ export async function completeSession(
     focusTags: input.focusTags,
     ...(input.type ? { type: input.type } : {}),
     notes: input.notes?.trim() || null,
+    wentWell: input.wentWell ?? null,
+    wentBadly: input.wentBadly ?? null,
+  })
+}
+
+/** Kept when the athlete starts over: profile, settings, exercises and seasons. */
+const KEEP_ON_RESTART: readonly string[] = ['settings', 'athletes', 'exercises', 'seasons']
+
+/**
+ * Deletes all training data and plans, the profile and the account stay. While the device sync is on, the next sync
+ * deletes the same records in the cloud and on all other devices.
+ */
+export async function startOver(): Promise<void> {
+  const db = getDb()
+  const tables = BACKUP_TABLES.filter((t) => !KEEP_ON_RESTART.includes(t)).map((t) => db.table(t))
+  await db.transaction('rw', tables, async () => {
+    for (const t of tables) await t.clear()
   })
 }
 

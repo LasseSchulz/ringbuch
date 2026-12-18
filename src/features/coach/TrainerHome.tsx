@@ -19,6 +19,7 @@ import type { StrengthSession, TrainingSession, Weekday } from '@/types/entities
 import { cn } from '@/utils/cn'
 import { addDays, fmtDateLong, fmtDateTime, startOfIsoWeek } from '@/utils/dates'
 import { fmtKg, fmtLoadKg, fmtM, fmtMps, fmtNum } from '@/utils/units'
+import { ReflectionView } from '@/components/shared/Reflection'
 import { SprintRuns } from '@/features/sprints/SprintRuns'
 import { WeekNote } from './NoteView'
 
@@ -58,7 +59,7 @@ export function TrainerHome() {
           <p className="text-sm text-fg-2">Traineransicht</p>
           <h1 className="text-2xl font-semibold tracking-tight">{athlete?.name}</h1>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg-2">
-            {block ? <Link to={`/bloecke?block=${block.plan.id}`} className="text-accent">{block.plan.name} · Woche {block.week} von {block.weeks.length}</Link> : <span>Aktuell kein Trainingsplan</span>}
+            {block ? <Link to={`/bloecke?block=${block.id}`} className="text-accent">{block.name} · Woche {block.week} von {block.weeks.length}</Link> : <span>Aktuell kein Trainingsplan</span>}
             {sync.lastSyncAt && <span className="num">Stand {fmtDateTime(sync.lastSyncAt, settings.timeZone)}</span>}
           </p>
         </div>
@@ -175,6 +176,7 @@ function ThrowReport({ s }: { s: TrainingSession }) {
           )
         })}
       </ul>
+      <ReflectionView of={s} />
       {s.notes && <p className="mt-2 whitespace-pre-line text-fg-2">„{s.notes}“</p>}
     </section>
   )
@@ -223,6 +225,7 @@ function StrengthReport({ s }: { s: StrengthSession }) {
         })}
       </ul>
       {sets.length > 0 && <p className="mt-1.5 text-xs text-fg-3">✓ im Ziel · ↑ schneller als Ziel, meist Steigerungssatz · ↓ zu langsam · ! zu wenige Wiederholungen oder zu hoher Verlust</p>}
+      <ReflectionView of={s} />
       {s.notes && <p className="mt-2 whitespace-pre-line text-fg-2">„{s.notes}“</p>}
     </section>
   )

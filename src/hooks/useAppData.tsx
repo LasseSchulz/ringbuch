@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { getDataMode, getDb, type DataMode } from '@/database/db'
 import { getSettings } from '@/database/repositories'
 import { ensureDefaultExercises } from '@/database/strength'
-import type { AppSettings, AthleteProfile, CoachNote, Competition, Exercise, JumpTest, Season, SprintSession, StrengthSession, StrengthSet, Throw, TrainingPlan, TrainingSession } from '@/types/entities'
+import type { AppSettings, AthleteProfile, CoachNote, Competition, DailyCheckIn, Exercise, JumpTest, Season, SprintSession, StrengthSession, StrengthSet, Throw, TrainingPlan, TrainingSession } from '@/types/entities'
 import { todayLocal } from '@/utils/dates'
 
 interface AppData {
@@ -27,6 +27,8 @@ interface AppData {
   activeStrengthSession: StrengthSession | null
   jumpTests: JumpTest[]
   sprintSessions: SprintSession[]
+  /** Sorted by date. Always empty for trainers. */
+  checkIns: DailyCheckIn[]
   /** Sorted by date. */
   competitions: Competition[]
   coachNotes: CoachNote[]
@@ -61,6 +63,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const strengthSets = useLiveQuery(() => db.strengthSets.toArray(), [])
   const jumpTests = useLiveQuery(() => db.jumpTests.orderBy('localDate').toArray(), [])
   const sprintSessions = useLiveQuery(() => db.sprintSessions.orderBy('localDate').toArray(), [])
+  const checkIns = useLiveQuery(() => db.checkIns.orderBy('localDate').toArray(), [])
   const competitions = useLiveQuery(() => db.competitions.toArray(), [])
   const coachNotes = useLiveQuery(() => db.coachNotes.toArray(), [])
   const trainer = useLiveQuery(async () => (await db.syncMeta.get('sync'))?.role === 'trainer', [])
@@ -83,7 +86,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   }
 
   const value = useMemo<AppData | null>(() => {
-    if (!initDone || !settings || athlete === undefined || !seasons || !sessions || !throws || !plans || !exercises || !strengthSessions || !strengthSets || !jumpTests || !sprintSessions || !competitions || !coachNotes || trainer === undefined) return null
+    if (!initDone || !settings || athlete === undefined || !seasons || !sessions || !throws || !plans || !exercises || !strengthSessions || !strengthSets || !jumpTests || !sprintSessions || !checkIns || !competitions || !coachNotes || trainer === undefined) return null
     const season =
       seasons.find((s) => s.id === seasonId) ??
       seasons.find((s) => s.startDate <= today && s.endDate >= today) ??
@@ -113,11 +116,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       activeStrengthSession,
       jumpTests: jumpTests.filter((t) => t.athleteId === aid),
       sprintSessions: sprintSessions.filter((s) => s.athleteId === aid),
+      checkIns: checkIns.filter((c) => c.athleteId === aid),
       competitions: competitions.filter((c) => c.athleteId === aid).sort((a, b) => a.localDate.localeCompare(b.localDate) || (a.startTime ?? '').localeCompare(b.startTime ?? '')),
       coachNotes: coachNotes.filter((n) => n.athleteId === aid),
       trainer,
     }
-  }, [initDone, settings, athlete, seasons, sessions, throws, plans, exercises, strengthSessions, strengthSets, jumpTests, sprintSessions, competitions, coachNotes, trainer, seasonId, today])
+  }, [initDone, settings, athlete, seasons, sessions, throws, plans, exercises, strengthSessions, strengthSets, jumpTests, sprintSessions, checkIns, competitions, coachNotes, trainer, seasonId, today])
 
   if (!value) {
     return (

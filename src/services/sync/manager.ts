@@ -1,7 +1,7 @@
 /** Login, scheduling and status of the device sync. Does nothing until the athlete signs in. */
 import Dexie from 'dexie'
 import type { GoTrueClient } from '@supabase/auth-js'
-import { getDataMode, getDb, wipeLocal } from '@/database/db'
+import { getDataMode, getDb, PRIVATE_TABLES, wipeLocal } from '@/database/db'
 import { SYNC_CONFIGURED, SYNC_KEY, SYNC_URL } from './config'
 import { hasTrainingData, resetSyncState, syncOnce, SyncError, type SyncProblem, type SyncTransport } from './engine'
 
@@ -19,6 +19,8 @@ export interface SyncStatus {
   /** Accounts that may see the own data. null = unknown, or the server setup is too old for trainers. */
   trainers: TrainerAccess[] | null
   serverOutdated: boolean
+  /** The server does not yet hide private tables from trainers, so they stay on this device. */
+  privateHeld: boolean
 }
 
 export interface TrainerAccess {
@@ -29,6 +31,8 @@ export interface TrainerAccess {
 interface Context {
   athlete: string | null
   trainers: TrainerAccess[]
+  /** Tables the server hides from trainers. Missing = older server setup. */
+  private?: string[]
 }
 
 const SESSION_KEY = 'ringbuch.auth'
@@ -40,7 +44,7 @@ const POLL_MS = 60_000
 /** Available in the real database only, never for demo data. */
 export const syncAvailable = () => SYNC_CONFIGURED && getDataMode() === 'real'
 
-let status: SyncStatus = { signedIn: false, email: null, busy: false, lastSyncAt: null, error: null, problem: null, trainer: false, trainers: null, serverOutdated: false }
+let status: SyncStatus = { signedIn: false, email: null, busy: false, lastSyncAt: null, error: null, problem: null, trainer: false, trainers: null, serverOutdated: false, privateHeld: false }
 const listeners = new Set<() => void>()
 function set(patch: Partial<SyncStatus>) {
   status = { ...status, ...patch }
@@ -132,9 +136,10 @@ async function run(replaceLocal: boolean): Promise<void> {
     const db = getDb()
     if (!athlete && (await db.syncMeta.get('sync'))?.role === 'trainer') return await endTrainerAccess('Der Athlet hat deinen Trainerzugang beendet. Die Daten wurden von diesem Gerät entfernt.')
     const wasTrainer = db.trainer
-    set({ trainer: athlete !== null, trainers: ctx?.trainers ?? null, serverOutdated: ctx === null })
+    const hold = PRIVATE_TABLES.filter((t) => !ctx?.private?.includes(t))
+    set({ trainer: athlete !== null, trainers: ctx?.trainers ?? null, serverOutdated: ctx === null, privateHeld: !athlete && hold.length > 0 })
     const owner = athlete ?? data.session.user.id
-    await exclusive(() => syncOnce(db, transport(athlete ?? undefined), owner, { replaceLocal, trainer: athlete !== null }))
+    await exclusive(() => syncOnce(db, transport(athlete ?? undefined), owner, { replaceLocal, trainer: athlete !== null, hold }))
     if (db.trainer !== wasTrainer) listeners.forEach((l) => l())
     const at = new Date().toISOString()
     localStorage.setItem(LAST_KEY, at)

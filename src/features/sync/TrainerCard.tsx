@@ -9,7 +9,7 @@ import { useAsyncAction } from '@/hooks/useAsyncAction'
 import { addTrainer, removeTrainer, type TrainerAccess } from '@/services/sync/manager'
 import { useSync } from './useSync'
 
-const SETUP_URL = 'https://github.com/LasseSchulz/ringbuch/blob/main/supabase/setup.sql'
+export const SETUP_URL = 'https://github.com/LasseSchulz/ringbuch/blob/main/supabase/setup.sql'
 
 /** The athlete gives and takes away the access of the trainer. */
 export function TrainerCard() {
@@ -30,7 +30,7 @@ export function TrainerCard() {
   if (!sync.trainers) return null
   return (
     <Card>
-      <CardHeader title="Trainerzugang" subtitle="Dein Trainer sieht alle deine Daten. Ändern kann er nur Pläne, Wettkämpfe, Notizen und Übungen." />
+      <CardHeader title="Trainerzugang" subtitle="Dein Trainer sieht deine Trainingsdaten, aber nicht Schlaf und Kurz-Check. Ändern kann er nur Pläne, Wettkämpfe, Notizen und Übungen." />
       <CardBody className="space-y-4 text-sm">
         {sync.trainers.map((t) => (
           <div key={t.id} className="flex items-center gap-3">

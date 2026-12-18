@@ -3,6 +3,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
 import { ChipSelect, ScalePicker } from '@/components/ui/Chips'
 import { Field, FieldLabel, Input, Textarea } from '@/components/ui/Form'
+import { ReflectionFields, reflectionText, reflectionValue } from '@/components/shared/Reflection'
 import type { AppSettings, Scale5, TrainingSession } from '@/types/entities'
 import { completeSession } from '@/database/repositories'
 import { useAsyncAction } from '@/hooks/useAsyncAction'
@@ -19,6 +20,7 @@ export function FinishDialog({ open, session, settings, onClose, onDone }: { ope
   const [type, setType] = useState(session.type)
   const [focus, setFocus] = useState<string[]>(session.focusTags)
   const [notes, setNotes] = useState(session.notes ?? '')
+  const [reflection, setReflection] = useState(() => reflectionText(session))
 
   useEffect(() => {
     if (!open) return
@@ -46,7 +48,7 @@ export function FinishDialog({ open, session, settings, onClose, onDone }: { ope
             disabled={busy || !!durError}
             onClick={() =>
               run(async () => {
-                await completeSession(session.id, { durationMin: dur, rpe, quality: quality as Scale5 | null, focusTags: focus, type, notes })
+                await completeSession(session.id, { durationMin: dur, rpe, quality: quality as Scale5 | null, focusTags: focus, type, notes, ...reflectionValue(reflection) })
                 onDone()
               }, 'Einheit gespeichert')
             }
@@ -74,7 +76,8 @@ export function FinishDialog({ open, session, settings, onClose, onDone }: { ope
           <ChipSelect size="sm" ariaLabel="Trainingsart" options={activeOptions(settings.sessionTypes, type).map((o) => ({ value: o.key, label: o.label }))} value={type} onChange={setType} />
         </div>
         <FocusPicker settings={settings} values={focus} onChange={setFocus} />
-        <Field label="Notizen">{(id) => <Textarea id={id} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Was lief gut, woran arbeiten?" />}</Field>
+        <ReflectionFields value={reflection} onChange={setReflection} />
+        <Field label="Notizen">{(id) => <Textarea id={id} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Alles andere, z. B. woran du weiter arbeiten willst" />}</Field>
       </div>
     </Dialog>
   )

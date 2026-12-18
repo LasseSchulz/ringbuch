@@ -1,6 +1,6 @@
 # PROJECT_STATUS
 
-_Stand: 18.12.2026 · Version 0.6.1 · Schema v6_
+_Stand: 18.12.2026 · Version 0.7.0 · Schema v7_
 
 ## Deployment
 
@@ -19,6 +19,15 @@ Enode-CSV-Import (blockiert: Enode bietet Einzelsportlern keinen dokumentierten 
 - Supabase-Projekt des Athleten (kostenlos, Region Irland `eu-west-1`, EU). Geprüft am 18.12.2026: Tabellen und Funktionen
   vorhanden, ohne Anmeldung alles gesperrt, Registrierung abgeschaltet.
 - Abgleich mit dem echten Konto auf iPhone und MacBook vom Athleten bestätigt (18.12.2026).
+
+## Erholung, Vergleiche, Neustart (v0.7.0)
+
+- `/erholung` und Karte auf der Startseite: Schlaf und Kurz-Check, nur für den Athleten. Schlaf per Kurzbefehl und Zwischenablage oder von Hand.
+- „Was lief gut / schlecht“ bei Stoß, Kraft und Sprint, gesammelt in Block und Saison.
+- Blöcke: Tabelle „Woche für Woche“. Saisons: eigene Auswertung und Vergleich.
+- Datenverwaltung → „Neu anfangen“: löscht Trainingsdaten überall, Konten und Trainerzugang bleiben.
+- **Offen:** Athlet muss `supabase/setup.sql` einmal neu ausführen. Das echte Format der Schlafdaten aus dem Kurzbefehl ist ungetestet (keine Dokumentation gefunden).
+- **Nicht gebaut:** Excel-Export (gewünscht, nicht dringend), Krankheitspausen.
 
 ## Sprints am 1080 (v0.6.0)
 

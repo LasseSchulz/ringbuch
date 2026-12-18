@@ -6,7 +6,7 @@ import { DEFAULT_EXERCISES } from './defaults'
 import { exerciseSchema, planSchema, strengthSessionSchema, strengthSetSchema } from './schemas'
 import { ValidationError } from './repositories'
 import type {
-  Exercise, ExerciseCategory, Id, PlanDay, PlanRef, StrengthSession, StrengthSessionItem, StrengthSet, TrainingPlan, Weekday,
+  Exercise, ExerciseCategory, Id, PlanDay, PlanRef, Reflection, StrengthSession, StrengthSessionItem, StrengthSet, TrainingPlan, Weekday,
 } from '@/types/entities'
 import { newId, nowIso } from '@/utils/id'
 import { toLocalDate } from '@/utils/dates'
@@ -143,7 +143,7 @@ export async function startStrengthSession(input: { athleteId: Id; timeZone: str
   return s
 }
 
-export async function updateStrengthSession(id: Id, patch: Partial<Pick<StrengthSession, 'localDate' | 'durationMin' | 'rpe' | 'notes' | 'items' | 'status' | 'endedAt'>>): Promise<StrengthSession> {
+export async function updateStrengthSession(id: Id, patch: Partial<Pick<StrengthSession, 'localDate' | 'durationMin' | 'rpe' | 'notes' | 'items' | 'status' | 'endedAt' | keyof Reflection>>): Promise<StrengthSession> {
   const db = getDb()
   return db.transaction('rw', db.strengthSessions, db.strengthSets, async () => {
     const cur = await db.strengthSessions.get(id)
@@ -169,7 +169,7 @@ export async function addSessionExercise(sessionId: Id, exerciseId: Id): Promise
   await updateStrengthSession(sessionId, { items: [...s.items, { exerciseId, plannedSets: null, plannedReps: null, targetVelocityMps: null, velocityLossPct: null }] })
 }
 
-export async function completeStrengthSession(id: Id, input: { rpe: number | null; durationMin: number | null; notes: string | null }): Promise<void> {
+export async function completeStrengthSession(id: Id, input: { rpe: number | null; durationMin: number | null; notes: string | null } & Reflection): Promise<void> {
   await updateStrengthSession(id, { ...input, status: 'completed', endedAt: nowIso() })
 }
 

@@ -1,12 +1,12 @@
 import { BACKUP_TABLES, SCHEMA_VERSION, getDb, type BackupTable } from '@/database/db'
 import {
-  BACKUP_FORMAT, athleteSchema, backupSchema, coachNoteSchema, competitionSchema, exerciseSchema, jumpTestSchema, looseRecordSchema, planSchema, seasonSchema, sessionSchema, settingsSchema, sprintSessionSchema,
+  BACKUP_FORMAT, athleteSchema, backupSchema, coachNoteSchema, competitionSchema, exerciseSchema, jumpTestSchema, looseRecordSchema, planSchema, seasonSchema, sessionSchema, settingsSchema, checkInSchema, sprintSessionSchema,
   strengthSessionSchema, strengthSetSchema, throwSchema,
   type BackupFile,
 } from '@/database/schemas'
 import { nowIso } from '@/utils/id'
 
-export const APP_VERSION = '0.6.1'
+export const APP_VERSION = '0.7.0'
 
 const STRICT: Partial<Record<BackupTable, { safeParse: (v: unknown) => { success: boolean; error?: { issues: { message: string; path: PropertyKey[] }[] } } }>> = {
   settings: settingsSchema,
@@ -20,6 +20,7 @@ const STRICT: Partial<Record<BackupTable, { safeParse: (v: unknown) => { success
   strengthSets: strengthSetSchema,
   jumpTests: jumpTestSchema,
   sprintSessions: sprintSessionSchema,
+  checkIns: checkInSchema,
   competitions: competitionSchema,
   coachNotes: coachNoteSchema,
 }

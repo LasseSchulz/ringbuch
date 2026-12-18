@@ -4,6 +4,7 @@ import { ArrowLeft, Copy, Download, Pencil, Play, Plus, Trash2, Video, X } from 
 import { Bar, BarChart, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from 'recharts'
 import { useAppData } from '@/hooks/useAppData'
 import { useAsyncAction } from '@/hooks/useAsyncAction'
+import { ReflectionFields, reflectionText, reflectionValue, ReflectionView } from '@/components/shared/Reflection'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { ConfirmDialog, Dialog } from '@/components/ui/Dialog'
@@ -79,6 +80,7 @@ export function SessionDetail() {
         <Stat label="Belastung (sRPE)" value={load !== null ? fmtNum(load) : 'fehlt'} />
         <Stat label="Qualität" value={session.quality ? `${session.quality}/5` : '–'} />
         <Stat label="Schwerpunkte" value={session.focusTags.length ? session.focusTags.map((k) => tagLabel(settings, k)).join(', ') : '–'} className="col-span-2 sm:col-span-1" />
+        <ReflectionView of={session} className="col-span-full space-y-1 border-t border-line pt-3 text-sm" />
         {session.notes && <p className="col-span-full whitespace-pre-wrap border-t border-line pt-3 text-sm text-fg-2">{session.notes}</p>}
       </Card>
 
@@ -232,6 +234,7 @@ function SessionMetaDialog({ session, onClose }: { session: TrainingSession; onC
   const [quality, setQuality] = useState<number | null>(session.quality)
   const [focus, setFocus] = useState(session.focusTags)
   const [notes, setNotes] = useState(session.notes ?? '')
+  const [reflection, setReflection] = useState(() => reflectionText(session))
   const dur = duration === '' ? null : Number(duration)
   const durErr = dur !== null && (!Number.isInteger(dur) || dur > 600) ? 'Ganze Minuten (0–600)' : null
   return (
@@ -250,7 +253,7 @@ function SessionMetaDialog({ session, onClose }: { session: TrainingSession; onC
               run(async () => {
                 await updateSession(session.id, {
                   localDate: date, type, environment: env, location: location.trim() || null, weather: weather.trim() || null, surface: surface.trim() || null,
-                  durationMin: dur, rpe, quality: quality as Scale5 | null, focusTags: focus, notes: notes.trim() || null,
+                  durationMin: dur, rpe, quality: quality as Scale5 | null, focusTags: focus, notes: notes.trim() || null, ...reflectionValue(reflection),
                 })
                 onClose()
               }, 'Einheit aktualisiert')
@@ -288,6 +291,7 @@ function SessionMetaDialog({ session, onClose }: { session: TrainingSession; onC
           <ScalePicker ariaLabel="Qualität" min={1} max={5} value={quality} onChange={setQuality} labels={QUALITY_LABEL} />
         </div>
         <FocusPicker settings={settings} values={focus} onChange={setFocus} />
+        <ReflectionFields value={reflection} onChange={setReflection} />
         <Field label="Notizen">{(id) => <Textarea id={id} value={notes} onChange={(e) => setNotes(e.target.value)} />}</Field>
       </div>
     </Dialog>

@@ -3,6 +3,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
 import { ScalePicker } from '@/components/ui/Chips'
 import { Field, FieldLabel, Input, Textarea } from '@/components/ui/Form'
+import { ReflectionFields, reflectionText, reflectionValue } from '@/components/shared/Reflection'
 import { completeStrengthSession, updateStrengthSession } from '@/database/strength'
 import { useAsyncAction } from '@/hooks/useAsyncAction'
 import type { StrengthSession } from '@/types/entities'
@@ -15,6 +16,7 @@ export function StrengthFinishDialog({ open, session, onClose, onDone }: { open:
   const [duration, setDuration] = useState('')
   const [rpe, setRpe] = useState<number | null>(session.rpe)
   const [notes, setNotes] = useState(session.notes ?? '')
+  const [reflection, setReflection] = useState(() => reflectionText(session))
   const [date, setDate] = useState(session.localDate)
   const finishing = session.status === 'active'
 
@@ -24,6 +26,7 @@ export function StrengthFinishDialog({ open, session, onClose, onDone }: { open:
     setDuration(session.durationMin !== null ? String(session.durationMin) : finishing && mins > 0 && mins <= 600 ? String(mins) : '')
     setRpe(session.rpe)
     setNotes(session.notes ?? '')
+    setReflection(reflectionText(session))
     setDate(session.localDate)
   }, [open, session, finishing])
 
@@ -45,7 +48,7 @@ export function StrengthFinishDialog({ open, session, onClose, onDone }: { open:
             disabled={busy || !!durError || !date}
             onClick={() =>
               run(async () => {
-                const input = { durationMin: dur, rpe, notes: notes.trim() || null }
+                const input = { durationMin: dur, rpe, notes: notes.trim() || null, ...reflectionValue(reflection) }
                 if (finishing) {
                   if (date !== session.localDate) await updateStrengthSession(session.id, { localDate: date })
                   await completeStrengthSession(session.id, input)
@@ -71,6 +74,7 @@ export function StrengthFinishDialog({ open, session, onClose, onDone }: { open:
           <ScalePicker ariaLabel="RPE" min={0} max={10} value={rpe} onChange={setRpe} labels={RPE_LABEL} />
           <p className="text-xs text-fg-3">Trainingsbelastung (sRPE = RPE × Minuten): <span className="num font-medium text-fg-2">{load === null ? 'fehlt' : fmtNum(load)}</span></p>
         </div>
+        <ReflectionFields value={reflection} onChange={setReflection} />
         <Field label="Notizen">{(id) => <Textarea id={id} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Wie ging es? Auffälligkeiten?" />}</Field>
       </div>
     </Dialog>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera, Plus, Trash2, X } from 'lucide-react'
 import { checkSprint, planSprint } from '@/analytics/sprints'
+import { ReflectionFields, reflectionText, reflectionValue } from '@/components/shared/Reflection'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { Field, Input, Textarea } from '@/components/ui/Form'
@@ -57,6 +58,7 @@ export function SprintDialog({ session, date: startDate, onClose }: { session: S
   const [rows, setRows] = useState<Row[]>(() => (session ? session.runs.map((r) => toRow(r)) : planRows(target)))
   const [source, setSource] = useState<SprintSession['source']>(session?.source ?? 'manual')
   const [notes, setNotes] = useState(session?.notes ?? '')
+  const [reflection, setReflection] = useState(() => reflectionText(session))
   const [progress, setProgress] = useState<number | null>(null)
   const [info, setInfo] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -124,7 +126,7 @@ export function SprintDialog({ session, date: startDate, onClose }: { session: S
       if (!athlete) throw new Error('Kein Athletenprofil')
       // sets without gaps, in case all runs of one were left empty
       const sets = [...new Set(runs.map((r) => r.set))]
-      await saveSprintSession({ id: session?.id, athleteId: athlete.id, localDate: date, runs: runs.map((r) => ({ ...r, set: sets.indexOf(r.set) + 1 })), target: target && { ...target, timeMs: ms(targetTime) }, source, notes: notes.trim() || null })
+      await saveSprintSession({ id: session?.id, athleteId: athlete.id, localDate: date, runs: runs.map((r) => ({ ...r, set: sets.indexOf(r.set) + 1 })), target: target && { ...target, timeMs: ms(targetTime) }, source, notes: notes.trim() || null, ...reflectionValue(reflection) })
       onClose()
     }, 'Sprints gespeichert')
 
@@ -195,6 +197,7 @@ export function SprintDialog({ session, date: startDate, onClose }: { session: S
           </div>
         </div>
         {c && runs.length > 0 && c.otherLoad > 0 && <p className="text-sm text-warning">{c.otherLoad === runs.length ? 'Alle Läufe' : `${c.otherLoad} von ${runs.length} Läufen`} mit anderem Gewicht als im Plan.</p>}
+        <ReflectionFields value={reflection} onChange={setReflection} />
         <Field label="Notiz">{(id) => <Textarea id={id} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="z. B. Start noch zu hoch" />}</Field>
         <p className="text-xs text-fg-3">Das Bild wird nur auf diesem Gerät gelesen und nicht gespeichert. Leere Läufe werden weggelassen.</p>
       </div>

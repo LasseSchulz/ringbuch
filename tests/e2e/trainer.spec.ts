@@ -121,6 +121,11 @@ test('trainer: access, own start page, plan notes, competition, blocks, end of a
   await t.goto('/#/sprints')
   await expect(t.getByText('Alle Sprinttage')).toBeVisible()
   await expect(t.getByRole('button', { name: /^Sprints (eintragen|vom)/ })).toHaveCount(0)
+  // sleep and daily check stay private
+  await t.goto('/#/erholung')
+  await expect(t.getByText('Traineransicht')).toBeVisible()
+  await expect(t.getByRole('link', { name: 'Erholung' })).toHaveCount(0)
+  expect(await t.evaluate(() => new Promise((res) => { const o = indexedDB.open('ringbuch'); o.onsuccess = () => { const c = o.result.transaction('checkIns').objectStore('checkIns').count(); c.onsuccess = () => { o.result.close(); res(c.result) } } }))).toBe(0)
   for (const r of ['sprints', 'training', 'kraft', 'kraft?tab=analyse', 'sprungtests', 'analysen', 'einstellungen', 'daten', 'mehr']) {
     await t.goto(`/#/${r}`)
     await expect(t.getByRole('heading').first()).toBeVisible()

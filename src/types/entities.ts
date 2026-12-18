@@ -45,7 +45,13 @@ export interface Season extends AthleteScoped {
   peakDate: LocalDate | null
 }
 
-export interface TrainingSession extends AthleteScoped {
+/** What went well or badly in a session. Missing on records before 0.7.0 = null. */
+export interface Reflection {
+  wentWell?: string | null
+  wentBadly?: string | null
+}
+
+export interface TrainingSession extends AthleteScoped, Reflection {
   localDate: LocalDate
   startedAt: IsoDateTime
   endedAt: IsoDateTime | null
@@ -205,7 +211,7 @@ export interface StrengthSessionItem {
   note?: string | null
 }
 
-export interface StrengthSession extends AthleteScoped {
+export interface StrengthSession extends AthleteScoped, Reflection {
   localDate: LocalDate
   startedAt: IsoDateTime
   endedAt: IsoDateTime | null
@@ -305,12 +311,38 @@ export interface SprintRun {
 }
 
 /** Resisted sprints of one training day (1080 Sprint). */
-export interface SprintSession extends AthleteScoped {
+export interface SprintSession extends AthleteScoped, Reflection {
   localDate: LocalDate
   runs: SprintRun[]
   /** Copy of the plan on that day, so later plan changes do not change the comparison. */
   target: SprintTarget | null
   source: 'manual' | 'photo'
+  notes: string | null
+}
+
+// ---------------------------------------------------------------- daily check
+
+/** One per day, private to the athlete: the server does not give this table to trainers. All scales: 5 = best. */
+export interface DailyCheckIn extends AthleteScoped {
+  /** Day of waking up. */
+  localDate: LocalDate
+  sleepMin: number | null
+  /** From the watch only. */
+  deepMin: number | null
+  remMin: number | null
+  awakeMin: number | null
+  /** "HH:MM" local time, from the watch only. */
+  sleepFrom: string | null
+  sleepTo: string | null
+  sleepSource: 'manual' | 'health' | null
+  sleepQuality: Scale5 | null
+  /** 5 = very fresh. */
+  bodyFeel: Scale5 | null
+  /** 5 = no soreness. */
+  soreness: Scale5 | null
+  mood: Scale5 | null
+  /** 5 = completely relaxed. */
+  stress: Scale5 | null
   notes: string | null
 }
 
@@ -373,19 +405,6 @@ export interface TestResult extends AthleteScoped {
   conditions: string | null
   method: string | null
   implementWeightG: number | null
-  notes: string | null
-}
-
-export interface DailyCheckIn extends AthleteScoped {
-  localDate: LocalDate
-  sleepHours: number | null
-  sleepQuality: Scale5 | null
-  bodyFeel: Scale5 | null
-  soreness: Scale5 | null
-  motivation: Scale5 | null
-  mood: Scale5 | null
-  stress: Scale5 | null
-  bodyWeightG: number | null
   notes: string | null
 }
 
