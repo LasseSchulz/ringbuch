@@ -3,6 +3,7 @@ import { jumpReportPages, specialSheet, textPdf, xlsx } from '../helpers'
 
 async function onboard(page: Page) {
   await page.goto('/')
+  await page.getByRole('button', { name: 'Ich bin Athlet und fange neu an' }).click()
   await page.getByPlaceholder('Vor- und Nachname').fill('Test Athlet')
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Weiter' }).click()
   await page.getByRole('button', { name: 'Erste Einheit' }).click()

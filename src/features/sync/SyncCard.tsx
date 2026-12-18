@@ -6,7 +6,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Dialog } from '@/components/ui/Dialog'
 import { useAppData } from '@/hooks/useAppData'
 import { useAsyncAction } from '@/hooks/useAsyncAction'
-import { changePassword, deleteCloudCopy, signOut, syncAvailable, syncNow, takeOverCloud, uploadAgain } from '@/services/sync/manager'
+import { changePassword, deleteCloudCopy, discardEmptyProfile, signOut, syncAvailable, syncNow, takeOverCloud, uploadAgain } from '@/services/sync/manager'
 import type { SyncProblem } from '@/services/sync/engine'
 import { fmtDateTime } from '@/utils/dates'
 import { SignInForm } from './SignInForm'
@@ -18,15 +18,22 @@ const PROBLEM: Record<SyncProblem, string> = {
   'app-outdated': 'Ein anderes Gerät nutzt schon eine neuere Version. Aktualisiere die App hier, dann geht der Abgleich weiter.',
 }
 
-type Confirm = 'takeover' | 'delete'
+type Confirm = 'takeover' | 'delete' | 'trainer'
+
+const CONFIRM: Record<Confirm, { title: string; text: string; button: string }> = {
+  takeover: { title: 'Daten auf diesem Gerät ersetzen?', button: 'Ersetzen', text: 'Alles, was nur auf diesem Gerät gespeichert ist, geht verloren und wird durch die Daten aus der Cloud ersetzt. Erstelle vorher unten ein Backup, wenn du unsicher bist.' },
+  delete: { title: 'Cloud-Kopie löschen?', button: 'Cloud-Kopie löschen', text: 'Deine Daten auf dem Server werden gelöscht und der Abgleich endet. Auf deinen Geräten bleibt alles erhalten.' },
+  trainer: { title: 'Konto als Trainer nutzen?', button: 'Als Trainer nutzen', text: 'Das leere Sportlerprofil dieses Kontos wird entfernt. Danach schaltet dich dein Athlet frei und du siehst seine Daten.' },
+}
 
 export function SyncCard() {
-  const { settings, trainer } = useAppData()
+  const { settings, trainer, athlete, sessions, strengthSessions, jumpTests, plans, competitions, coachNotes } = useAppData()
   const sync = useSync()
   const { run, busy } = useAsyncAction()
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [pw, setPw] = useState<string | null>(null)
   if (!syncAvailable()) return null
+  const unused = !!athlete && [sessions, strengthSessions, jumpTests, plans, competitions, coachNotes].every((l) => l.length === 0)
   const working = busy || sync.busy
 
   return (
@@ -53,6 +60,12 @@ export function SyncCard() {
               <Button disabled={busy} onClick={() => setPw('')}>Passwort ändern</Button>
               {!sync.problem && !trainer && <Button variant="danger-outline" disabled={working} onClick={() => setConfirm('delete')}>Cloud-Kopie löschen …</Button>}
             </div>
+            {!trainer && unused && !sync.problem && sync.trainers?.length === 0 && (
+              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-accent/30 bg-accent-soft px-3 py-2">
+                <span className="min-w-0 flex-1">Bist du Trainer? Dieses Konto hat ein eigenes, leeres Sportlerprofil.</span>
+                <Button size="sm" disabled={working} onClick={() => setConfirm('trainer')}>Als Trainer nutzen</Button>
+              </div>
+            )}
             {trainer && <p className="text-xs text-fg-3">Beim Abmelden werden die Daten des Athleten von diesem Gerät entfernt.</p>}
           </>
         )}
@@ -70,7 +83,7 @@ export function SyncCard() {
         open={confirm !== null}
         onClose={() => setConfirm(null)}
         size="sm"
-        title={confirm === 'delete' ? 'Cloud-Kopie löschen?' : 'Daten auf diesem Gerät ersetzen?'}
+        title={CONFIRM[confirm ?? 'takeover'].title}
         footer={
           <>
             <Button onClick={() => setConfirm(null)}>Abbrechen</Button>
@@ -80,19 +93,15 @@ export function SyncCard() {
               onClick={() => {
                 const action = confirm
                 setConfirm(null)
-                void (action === 'delete' ? run(deleteCloudCopy, 'Cloud-Kopie gelöscht, Abgleich beendet') : run(takeOverCloud))
+                void (action === 'delete' ? run(deleteCloudCopy, 'Cloud-Kopie gelöscht, Abgleich beendet') : run(action === 'trainer' ? discardEmptyProfile : takeOverCloud))
               }}
             >
-              {confirm === 'delete' ? 'Cloud-Kopie löschen' : 'Ersetzen'}
+              {CONFIRM[confirm ?? 'takeover'].button}
             </Button>
           </>
         }
       >
-        <p className="text-sm text-fg-2">
-          {confirm === 'delete'
-            ? 'Deine Daten auf dem Server werden gelöscht und der Abgleich endet. Auf deinen Geräten bleibt alles erhalten.'
-            : 'Alles, was nur auf diesem Gerät gespeichert ist, geht verloren und wird durch die Daten aus der Cloud ersetzt. Erstelle vorher unten ein Backup, wenn du unsicher bist.'}
-        </p>
+        <p className="text-sm text-fg-2">{CONFIRM[confirm ?? 'takeover'].text}</p>
       </Dialog>
     </Card>
   )

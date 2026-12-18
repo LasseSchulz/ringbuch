@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 async function onboard(page: Page, name = 'Test Athlet') {
   await page.goto('/')
+  await page.getByRole('button', { name: 'Ich bin Athlet und fange neu an' }).click()
   await page.getByPlaceholder('Vor- und Nachname').fill(name)
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Weiter' }).click()
   await page.getByRole('button', { name: 'Erste Einheit' }).click()
@@ -61,7 +62,7 @@ test('two devices: sign in, transfer, offline changes, delete cloud copy', async
   await mac.getByRole('button', { name: 'Daten löschen …' }).click()
   await mac.getByLabel('Bestätigung').fill('LÖSCHEN')
   await mac.getByRole('button', { name: 'Endgültig löschen' }).click()
-  await expect(mac.getByPlaceholder('Vor- und Nachname')).toBeVisible()
+  await expect(mac.getByRole('button', { name: 'Ich bin Trainer' })).toBeVisible()
   await ctx.close()
   await page.goto('/#/daten')
   await page.getByRole('button', { name: 'Jetzt abgleichen' }).click()

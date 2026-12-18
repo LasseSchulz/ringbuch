@@ -113,6 +113,13 @@ async function pullAll(t: SyncTransport, after: number) {
   }
 }
 
+const TRAINING_TABLES = ['sessions', 'throws', 'strengthSessions', 'strengthSets', 'jumpTests', 'plans', 'competitions', 'coachNotes'] as const
+/** False for a profile that was only set up and never used. */
+export async function hasTrainingData(db: RingbuchDB): Promise<boolean> {
+  for (const t of TRAINING_TABLES) if ((await db.table(t).count()) > 0) return true
+  return false
+}
+
 export interface SyncResult {
   received: number
   sent: number
@@ -134,9 +141,14 @@ export async function syncOnce(db: RingbuchDB, transport: SyncTransport, owner: 
     meta = undefined
   }
   // Own data on this device must never silently turn into the read-only copy of a trainer, or the other way round.
-  const roleChanged = !opts.replaceLocal && (meta ? (meta.role === 'trainer') !== trainer : trainer)
-  if (roleChanged && (await db.settings.get('app'))?.athleteId) throw new SyncError('other-profile')
-  const remote = await pullAll(transport, opts.replaceLocal ? 0 : meta?.cursor ?? 0)
+  let replaceLocal = opts.replaceLocal ?? false
+  const roleChanged = !replaceLocal && (meta ? (meta.role === 'trainer') !== trainer : trainer)
+  if (roleChanged && (await db.settings.get('app'))?.athleteId) {
+    // A trainer who set up an unused athlete profile by mistake loses nothing.
+    if (!trainer || (await hasTrainingData(db))) throw new SyncError('other-profile')
+    replaceLocal = true
+  }
+  const remote = await pullAll(transport, replaceLocal ? 0 : meta?.cursor ?? 0)
   if (meta && meta.epoch !== remote.epoch) throw new SyncError('wiped')
   if (remote.rows.some((r) => r.schema > SCHEMA_VERSION)) throw new SyncError('app-outdated')
 
@@ -145,7 +157,7 @@ export async function syncOnce(db: RingbuchDB, transport: SyncTransport, owner: 
     allowSyncWrites(tx)
     const remoteSettings = remote.rows.find((r) => r.tbl === 'settings')?.data as { athleteId?: string | null } | undefined
     const localSettings = await db.settings.get('app')
-    if (opts.replaceLocal) {
+    if (replaceLocal) {
       if (!remoteSettings?.athleteId) throw new Error('In der Cloud sind noch keine Daten.')
       for (const t of BACKUP_TABLES) await db.table(t).clear()
       await db.syncState.clear()
@@ -194,7 +206,7 @@ export async function syncOnce(db: RingbuchDB, transport: SyncTransport, owner: 
       newStates.push(states.get(key)!)
     }
     if (newStates.length) await db.syncState.bulkPut(newStates)
-    if (!meta || meta.cursor !== remote.cursor || opts.replaceLocal) await db.syncMeta.put({ id: 'sync', owner, epoch: remote.epoch, cursor: remote.cursor, ...(trainer && { role: 'trainer' as const }) })
+    if (!meta || meta.cursor !== remote.cursor || replaceLocal) await db.syncMeta.put({ id: 'sync', owner, epoch: remote.epoch, cursor: remote.cursor, ...(trainer && { role: 'trainer' as const }) })
 
     // what is different from the last synced version now has to be sent
     const out: { item: PushItem; hash: string | null }[] = []

@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 async function onboard(page: Page) {
   await page.goto('/')
+  await page.getByRole('button', { name: 'Ich bin Athlet und fange neu an' }).click()
   await page.getByPlaceholder('Vor- und Nachname').fill('Test Athlet')
   await page.getByRole('button', { name: 'Weiter' }).click()
   await page.getByRole('button', { name: 'Weiter' }).click()

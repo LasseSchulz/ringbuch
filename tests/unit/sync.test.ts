@@ -323,11 +323,22 @@ describe('trainer access', () => {
   it('own data on a device never becomes a trainer copy without asking', async () => {
     const { syncT, a } = await linked()
     await sync(mac)
+    await mac.table('throws').add({ id: 'own', updatedAt: '2026-12-01T00:00:00Z' })
     await expect(syncT()).rejects.toMatchObject({ problem: 'other-profile' })
+    expect(await mac.throws.get('own')).toBeDefined()
     await syncT({ replaceLocal: true })
     expect(await mac.athletes.get(a.id)).toBeDefined()
     expect(mac.trainer).toBe(true)
     await expect(sync(mac)).rejects.toMatchObject({ problem: 'other-profile' })
+  })
+
+  it('an unused profile set up by mistake gives way to the data of the athlete', async () => {
+    const { syncT, a } = await linked()
+    const wrong = await setupPhone(mac)
+    await syncT()
+    expect(await mac.athletes.toCollection().primaryKeys()).toEqual([a.id])
+    expect(await mac.athletes.get(wrong.a.id)).toBeUndefined()
+    expect(mac.trainer).toBe(true)
   })
 })
 

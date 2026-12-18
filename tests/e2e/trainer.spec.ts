@@ -18,6 +18,7 @@ async function signIn(page: Page, email: string) {
 /** Fills the athlete's device with the synthetic demo data: export it in demo mode, restore it as real data. */
 async function athleteWithData(page: Page) {
   await page.goto('/')
+  await page.getByRole('button', { name: 'Ich bin Athlet und fange neu an' }).click()
   await page.getByPlaceholder('Vor- und Nachname').fill('Test Athlet')
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Weiter' }).click()
   await page.getByRole('button', { name: 'Erste Einheit' }).click()
@@ -158,4 +159,50 @@ test('trainer: access, own start page, plan notes, competition, blocks, end of a
   }))).toBe(0)
   await ctx.close()
   expect(errors).toEqual([])
+})
+
+test('a trainer who set up an athlete profile by mistake gets out again', async ({ page, browser }, info) => {
+  test.setTimeout(90_000)
+  const tag = `m-${info.project.name}-${Date.now()}`
+  const onboard = async (p: Page, name: string) => {
+    await p.goto('/')
+    await p.getByRole('button', { name: 'Ich bin Athlet und fange neu an' }).click()
+    await p.getByPlaceholder('Vor- und Nachname').fill(name)
+    for (let i = 0; i < 3; i++) await p.getByRole('button', { name: 'Weiter' }).click()
+    await p.getByRole('button', { name: 'Zum Dashboard' }).click()
+    await expect(p.getByText(`Hallo ${name}`)).toBeVisible()
+    await p.goto('/#/daten')
+  }
+  const ctx = await browser.newContext({ viewport: info.project.use.viewport, baseURL: 'http://localhost:4173', locale: 'de-DE' })
+  const t = await ctx.newPage()
+  await onboard(t, 'Trainerin')
+  await signIn(t, `t-${tag}@example.test`)
+  await expect(t.getByText(/Bist du Trainer/)).toBeVisible()
+
+  await onboard(page, 'Athletin')
+  await signIn(page, `a-${tag}@example.test`)
+  await page.getByLabel('E-Mail des Trainers').fill(`t-${tag}@example.test`)
+  await page.getByRole('button', { name: 'Trainer freischalten' }).click()
+  await expect(page.getByText(/eigenes Sportlerprofil angelegt/)).toBeVisible()
+
+  await t.getByRole('button', { name: 'Als Trainer nutzen' }).click()
+  await t.getByRole('dialog').getByRole('button', { name: 'Als Trainer nutzen' }).click()
+  await expect(t.getByText(/muss dich zuerst freischalten/)).toBeVisible()
+  await noSideScroll(t)
+  await t.screenshot({ path: info.outputPath('waiting.png') })
+  await page.getByRole('button', { name: 'Trainer freischalten' }).click()
+  await expect(page.getByRole('button', { name: 'Zugang beenden' })).toBeVisible()
+  await t.getByRole('button', { name: 'Nochmal prüfen' }).click()
+  await expect(t.getByText('Traineransicht')).toBeVisible({ timeout: 20_000 })
+  await expect(t.getByRole('heading', { name: 'Athletin' })).toBeVisible()
+  await ctx.close()
+
+  // profile only on the device, access already given: signing in is enough
+  const ctx2 = await browser.newContext({ viewport: info.project.use.viewport, baseURL: 'http://localhost:4173', locale: 'de-DE' })
+  const t2 = await ctx2.newPage()
+  await onboard(t2, 'Trainerin')
+  await signIn(t2, `t-${tag}@example.test`)
+  await t2.goto('/#/')
+  await expect(t2.getByRole('heading', { name: 'Athletin' })).toBeVisible({ timeout: 20_000 })
+  await ctx2.close()
 })

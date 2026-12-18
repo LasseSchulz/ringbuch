@@ -1,6 +1,6 @@
 # PROJECT_STATUS
 
-_Stand: 18.12.2026 · Version 0.5.0 · Schema v5_
+_Stand: 18.12.2026 · Version 0.5.1 · Schema v5_
 
 ## Deployment
 
@@ -29,6 +29,8 @@ Enode-CSV-Import (blockiert: Enode bietet Einzelsportlern keinen dokumentierten 
   sichtbar im Tagesplan und beim Krafttraining.
 - Tests (18.12.2026): Typecheck, Lint ohne Fehler, Vitest 161/161, Build, Playwright 63 bestanden / 2 übersprungen.
   Trainerablauf mit zwei Browsern gegen das echte SQL in PGlite, Upgrade des alten SQL ohne Datenverlust.
+- **v0.5.1:** Erster Bildschirm fragt zuerst nach der Rolle. Trainer mit versehentlich angelegtem, leerem Profil: beim
+  Anmelden automatisch ersetzt bzw. „Als Trainer nutzen“ unter Datenverwaltung. Vitest 162/162, Playwright 68 bestanden / 2 übersprungen.
 - **Offen:** Der Athlet muss `supabase/setup.sql` einmal neu ausführen. Trainerzugang mit dem echten Projekt ungetestet.
 
 ## Fertig und getestet (Phase 2a)

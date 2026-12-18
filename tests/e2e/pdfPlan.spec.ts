@@ -35,6 +35,7 @@ function planPdf(): Buffer {
 
 test('trainer plan as PDF → recognised preview → import → editor', async ({ page }) => {
   await page.goto('/')
+  await page.getByRole('button', { name: 'Ich bin Athlet und fange neu an' }).click()
   await page.getByPlaceholder('Vor- und Nachname').fill('Test Athlet')
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Weiter' }).click()
   await page.getByRole('button', { name: 'Erste Einheit' }).click()

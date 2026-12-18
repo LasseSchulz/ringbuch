@@ -14,7 +14,7 @@ import { fmtKg } from '@/utils/units'
 import { requestPersistentStorage } from '@/services/backup'
 import { SignInForm } from '@/features/sync/SignInForm'
 import { useSync } from '@/features/sync/useSync'
-import { syncAvailable, takeNotice } from '@/services/sync/manager'
+import { signOut, syncAvailable, syncNow, takeNotice } from '@/services/sync/manager'
 
 function defaultSeason(today: string) {
   const y = Number(today.slice(0, 4))
@@ -24,14 +24,15 @@ function defaultSeason(today: string) {
   return { name: `Saison ${startY + 1}`, startDate: `${startY}-10-01`, endDate: `${startY + 1}-09-30` }
 }
 
+type Role = 'new' | 'device' | 'trainer'
+
 export function Onboarding() {
   const { settings, today } = useAppData()
   const navigate = useNavigate()
   const { run, busy } = useAsyncAction()
   const [step, setStep] = useState(0)
-  const sync = useSync()
   const [notice] = useState(takeNotice)
-  const [signInOpen, setSignInOpen] = useState(false)
+  const [role, setRole] = useState<Role | null>(syncAvailable() ? null : 'new')
   const [name, setName] = useState('')
   const ds = defaultSeason(today)
   const [seasonName, setSeasonName] = useState(ds.name)
@@ -63,24 +64,9 @@ export function Onboarding() {
       title: 'Willkommen bei RINGBUCH',
       body: (
         <div className="space-y-4 text-sm text-fg-2">
-          {notice && <p role="status" className="rounded-xl border border-warning/40 bg-warning-soft px-3 py-2 text-fg">{notice}</p>}
           <p>Dein Trainings- und Analysesystem fürs Kugelstoßen. Alle Daten bleiben auf diesem Gerät, auch offline und ohne Konto.</p>
           <p>Die Einrichtung dauert unter einer Minute.</p>
           <Field label="Dein Name">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} placeholder="Vor- und Nachname" autoFocus />}</Field>
-          {syncAvailable() && (
-            <div className="space-y-3 border-t border-line pt-4">
-              {sync.signedIn ? (
-                <p role="status">{sync.problem ? 'Aktualisiere zuerst die App auf diesem Gerät.' : sync.error ?? (sync.busy ? 'Deine Daten werden geladen …' : 'Angemeldet. In der Cloud liegen noch keine Daten: Öffne RINGBUCH zuerst auf dem Gerät mit deinen Daten und melde dich dort unter „Daten“ an. Trainer: Dein Athlet muss dich zuerst unter „Daten“ freischalten.')}</p>
-              ) : signInOpen ? (
-                <SignInForm />
-              ) : (
-                <Button onClick={() => setSignInOpen(true)}>Ich nutze RINGBUCH schon auf einem anderen Gerät</Button>
-              )}
-              {!sync.signedIn && !signInOpen && (
-                <Button onClick={() => setSignInOpen(true)}>Ich bin Trainer</Button>
-              )}
-            </div>
-          )}
         </div>
       ),
       valid: name.trim().length > 0,
@@ -125,7 +111,7 @@ export function Onboarding() {
         <div className="space-y-3">
           <p className="text-sm text-fg-2">Welche Varianten stößt du regelmäßig? Kennzahlen werden pro Technik getrennt berechnet.</p>
           <ChipMulti ariaLabel="Techniken" options={DEFAULT_TECHNIQUES.map((t) => ({ value: t.key, label: t.label }))} values={techniques} onChange={setTechniques} />
-          <p className="pt-2 text-xs text-fg-3">Kraftübungen richtest du ein, sobald der Kraftraum (Phase 2) verfügbar ist.</p>
+          <p className="pt-2 text-xs text-fg-3">Kraftübungen kannst du später im Kraftraum ergänzen.</p>
         </div>
       ),
       valid: techniques.length > 0,
@@ -141,7 +127,11 @@ export function Onboarding() {
           <Logo size={36} />
           <span className="text-lg font-semibold tracking-[0.12em]">RINGBUCH</span>
         </div>
-        <div className="rounded-2xl border border-line bg-surface p-6">
+        {role !== 'new' ? (
+          <div className="rounded-2xl border border-line bg-surface p-6">
+            <Welcome role={role} notice={notice} onRole={setRole} />
+          </div>
+        ) : <div className="rounded-2xl border border-line bg-surface p-6">
           <div className="mb-5 flex gap-1.5" aria-label={`Schritt ${step + 1} von ${steps.length}`}>
             {steps.map((_, i) => (
               <div key={i} className={`h-1 flex-1 rounded-full ${i <= step ? 'bg-accent' : 'bg-surface-3'}`} />
@@ -150,8 +140,8 @@ export function Onboarding() {
           <h1 className="mb-4 text-xl font-semibold">{s.title}</h1>
           {s.body}
           <div className="mt-8 flex gap-2">
-            {step > 0 && (
-              <Button onClick={() => setStep(step - 1)} aria-label="Zurück">
+            {(step > 0 || syncAvailable()) && (
+              <Button onClick={() => (step > 0 ? setStep(step - 1) : setRole(null))} aria-label="Zurück">
                 <ArrowLeft size={16} />
               </Button>
             )}
@@ -171,7 +161,7 @@ export function Onboarding() {
               </>
             )}
           </div>
-        </div>
+        </div>}
         {step === 0 && (
           <button
             className="mx-auto mt-5 flex items-center gap-2 text-sm text-fg-2 hover:text-fg"
@@ -183,6 +173,56 @@ export function Onboarding() {
             <FlaskConical size={15} /> Erst einmal mit Demo-Daten ansehen
           </button>
         )}
+      </div>
+    </div>
+  )
+}
+
+/** First screen: who is using the app? A trainer never gets to the athlete's profile setup by accident. */
+function Welcome({ role, notice, onRole }: { role: Role | null; notice: string | null; onRole: (r: Role | null) => void }) {
+  const sync = useSync()
+  const { run, busy } = useAsyncAction()
+  if (sync.signedIn) {
+    const waiting = !sync.problem && !sync.error && !sync.busy
+    return (
+      <div className="space-y-4 text-sm text-fg-2">
+        <h1 className="text-xl font-semibold text-fg">{waiting ? 'Angemeldet' : 'Anmeldung'}</h1>
+        {sync.email && <p className="break-all">Angemeldet als {sync.email}</p>}
+        <div role="status" className="space-y-2">
+          {sync.problem ? <p>Aktualisiere zuerst die App auf diesem Gerät.</p> : sync.error ? <p>{sync.error}</p> : sync.busy ? <p>Die Daten werden geladen …</p> : (
+            <>
+              {role !== 'device' && <p><span className="font-medium text-fg">Du bist Trainer?</span> Dein Athlet muss dich zuerst freischalten: in seiner App unter Datenverwaltung → Trainerzugang mit deiner E-Mail. Danach erscheinen seine Daten hier von selbst.</p>}
+              {role !== 'trainer' && <p><span className="font-medium text-fg">Du bist Athlet?</span> Zu diesem Konto gibt es noch keine Daten. Öffne RINGBUCH zuerst auf dem Gerät mit deinen Daten und melde dich dort unter Datenverwaltung an.</p>}
+            </>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="primary" disabled={busy || sync.busy} onClick={() => run(syncNow)}>Nochmal prüfen</Button>
+          <Button disabled={busy} onClick={() => run(async () => { await signOut(); onRole(null) })}>Abmelden</Button>
+        </div>
+        {role !== 'trainer' && waiting && <button className="text-accent" onClick={() => onRole('new')}>Als Athlet neu einrichten</button>}
+      </div>
+    )
+  }
+  if (role) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-xl font-semibold">{role === 'trainer' ? 'Als Trainer anmelden' : 'Anmelden'}</h1>
+        <p className="text-sm text-fg-2">{role === 'trainer' ? 'Mit der E-Mail und dem Passwort, die du von deinem Athleten bekommen hast.' : 'Mit dem Konto, das du auf deinem anderen Gerät nutzt.'}</p>
+        <SignInForm />
+        <Button onClick={() => onRole(null)}><ArrowLeft size={16} /> Zurück</Button>
+      </div>
+    )
+  }
+  return (
+    <div className="space-y-4">
+      <h1 className="text-xl font-semibold">Willkommen bei RINGBUCH</h1>
+      {notice && <p role="status" className="rounded-xl border border-warning/40 bg-warning-soft px-3 py-2 text-sm">{notice}</p>}
+      <p className="text-sm text-fg-2">Wie möchtest du starten?</p>
+      <div className="grid gap-2">
+        <Button variant="primary" onClick={() => onRole('new')}>Ich bin Athlet und fange neu an</Button>
+        <Button onClick={() => onRole('device')}>Ich nutze RINGBUCH schon auf einem anderen Gerät</Button>
+        <Button onClick={() => onRole('trainer')}>Ich bin Trainer</Button>
       </div>
     </div>
   )

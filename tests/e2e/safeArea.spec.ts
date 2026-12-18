@@ -20,6 +20,7 @@ async function expectBelowStatusBar(page: Page, names: (string | RegExp)[]) {
 test('live screens keep their controls out of the iPhone status bar', async ({ page }) => {
   await emulateNotch(page)
   await page.goto('/')
+  await page.getByRole('button', { name: 'Ich bin Athlet und fange neu an' }).click()
   await page.getByPlaceholder('Vor- und Nachname').fill('Test Athlet')
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Weiter' }).click()
   await page.getByRole('button', { name: 'Erste Einheit' }).click()

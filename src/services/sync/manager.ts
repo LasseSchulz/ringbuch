@@ -3,7 +3,7 @@ import Dexie from 'dexie'
 import type { GoTrueClient } from '@supabase/auth-js'
 import { getDataMode, getDb, wipeLocal } from '@/database/db'
 import { SYNC_CONFIGURED, SYNC_KEY, SYNC_URL } from './config'
-import { resetSyncState, syncOnce, SyncError, type SyncProblem, type SyncTransport } from './engine'
+import { hasTrainingData, resetSyncState, syncOnce, SyncError, type SyncProblem, type SyncTransport } from './engine'
 
 export interface SyncStatus {
   signedIn: boolean
@@ -262,10 +262,25 @@ export async function deleteCloudCopy(): Promise<void> {
   await signOut()
 }
 
+/** For trainers who set up an athlete profile by mistake: removes the unused profile, the account stays signed in. */
+export async function discardEmptyProfile(): Promise<void> {
+  await stopRunning()
+  await run(false)
+  if (status.error) throw new Error(status.error)
+  if (status.trainer) return
+  if (status.problem || (status.trainers?.length ?? 0) > 0 || (await hasTrainingData(getDb()))) throw new Error('Dieses Konto enthält Trainingsdaten. Es wurde nichts verändert.')
+  await rpc('sync_wipe', {})
+  await wipeLocal(getDb())
+  localStorage.removeItem(LAST_KEY)
+  localStorage.removeItem('ringbuch.season')
+  location.hash = '#/'
+  location.reload()
+}
+
 const TRAINER_ERRORS: Record<string, string> = {
   'unknown account': 'Zu dieser E-Mail gibt es noch kein Konto. Lege es zuerst in Supabase unter Authentication → Users an.',
   'own account': 'Das ist deine eigene E-Mail.',
-  'has own data': 'Dieses Konto hat schon eigene Trainingsdaten und kann deshalb kein Trainer sein.',
+  'has own data': 'Mit diesem Konto wurde ein eigenes Sportlerprofil angelegt. Melde dich damit an und tippe unter Datenverwaltung auf „Als Trainer nutzen“. Danach hier nochmal freischalten.',
 }
 
 export async function addTrainer(email: string): Promise<void> {
