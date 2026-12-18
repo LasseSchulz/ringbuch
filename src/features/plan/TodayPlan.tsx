@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { CalendarRange, ChevronLeft, ChevronRight, Dumbbell, Play, Target } from 'lucide-react'
+import { CalendarRange, ChevronLeft, ChevronRight, Dumbbell, Play, Target, Timer } from 'lucide-react'
 import { useAppData } from '@/hooks/useAppData'
 import { useAsyncAction } from '@/hooks/useAsyncAction'
 import { Card, CardHeader } from '@/components/ui/Card'
@@ -9,12 +9,13 @@ import { planDay, planForDate, startStrengthSession, strengthItemsForDay, weekda
 import { addDays, fmtDate } from '@/utils/dates'
 import type { TrainingPlan, Weekday } from '@/types/entities'
 import { WEEKDAY_LABEL, fmtStrengthItem, fmtThrowItem } from './format'
+import { planSprint } from '@/analytics/sprints'
 import { cn } from '@/utils/cn'
 import { ExerciseNote, WeekNote } from '@/features/coach/NoteView'
 
 /** Today's plan day with quick-start buttons. Lets the athlete browse to other days of the week. */
 export function TodayPlan({ className }: { className?: string }) {
-  const { plans, today, settings, exercises, athlete, activeSession, activeStrengthSession, trainer } = useAppData()
+  const { plans, today, settings, exercises, athlete, activeSession, activeStrengthSession, sprintSessions, trainer } = useAppData()
   const navigate = useNavigate()
   const { run, busy } = useAsyncAction()
   const [offset, setOffset] = useState(0)
@@ -37,6 +38,8 @@ export function TodayPlan({ className }: { className?: string }) {
   }
 
   const hasThrows = !!day?.blocks.some((b) => b.kind === 'throw' && b.throwItems.length > 0)
+  const sprint = planSprint(day)
+  const sprintDone = sprintSessions.some((s) => s.localDate === date)
   const strengthItems = day ? strengthItemsForDay(day) : []
 
   const startThrow = (p: TrainingPlan, wd: Weekday) => {
@@ -86,7 +89,7 @@ export function TodayPlan({ className }: { className?: string }) {
                 </li>
               ))}
             </ul>
-            {!trainer && (hasThrows || strengthItems.length > 0) && (
+            {!trainer && (hasThrows || strengthItems.length > 0 || (sprint && offset <= 0)) && (
               <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
                 {hasThrows && (
                   <Button variant="primary" onClick={() => startThrow(plan, weekday)}>
@@ -96,6 +99,11 @@ export function TodayPlan({ className }: { className?: string }) {
                 {strengthItems.length > 0 && (
                   <Button variant={hasThrows ? 'secondary' : 'primary'} disabled={busy} onClick={() => startStrength(plan, weekday)}>
                     <Dumbbell size={16} /> {activeStrengthSession ? 'Krafteinheit fortsetzen' : 'Krafteinheit starten'}
+                  </Button>
+                )}
+                {sprint && offset <= 0 && (
+                  <Button variant={hasThrows || strengthItems.length > 0 || sprintDone ? 'secondary' : 'primary'} onClick={() => navigate(`/sprints?tag=${date}`)}>
+                    <Timer size={16} /> {sprintDone ? 'Sprints ansehen' : 'Sprints eintragen'}
                   </Button>
                 )}
               </div>

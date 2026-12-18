@@ -52,6 +52,17 @@ Nicht umgesetzt (bewusst): 1RM-Schätzung. Sie braucht eine übungsspezifische m
 (MVT), die individuell bestimmt werden muss; `Exercise.mvtMps` ist dafür reserviert.
 Mittlere und maximale Geschwindigkeit werden nie gemischt (`meanVelocityMps` vs. `peakVelocityMps`).
 
+## Sprints (1080)
+
+Vergleichbar sind nur Läufe mit gleicher Strecke und gleichem Widerstand.
+
+| Kennzahl | Definition |
+|---|---|
+| Bestzeit | kürzeste Zeit. |
+| Ø über Bestzeit | (Ø Zeit / Bestzeit des Tages − 1) × 100, ab 3 Läufen. |
+| Anderes Gewicht | erfasster Widerstand ≠ Plan. Läufe ohne Angabe zählen nicht. |
+| Wert in Klammern | z. B. „20,0 (5,0) m · 3,77 (0,74) s“: wird gespeichert, aber nicht ausgewertet. Bedeutung nicht bestätigt. |
+
 ## Trainingsblöcke
 
 Ein Block ist ein Trainingsplan. Jeder Tag gehört zum Plan, der ihn abdeckt (bei Überschneidung zum später begonnenen).

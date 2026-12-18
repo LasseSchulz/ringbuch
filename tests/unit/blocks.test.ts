@@ -26,6 +26,7 @@ const data: TrainingData = {
   strengthSessions: [str('k1', '2026-10-06'), str('k2', '2026-10-13'), str('k3', '2026-10-20')],
   strengthSets: [set('k1', '2026-10-06', 150, 5, 0.5), set('k2', '2026-10-13', 160, 5, 0.4), set('k2', '2026-10-13', 155, 5, 0.52), set('k3', '2026-10-20', 120, 5, 0.7)],
   jumpTests: [],
+  sprintSessions: [],
 }
 
 describe('training blocks', () => {

@@ -197,7 +197,7 @@ function BottomNav() {
       {label}
     </NavLink>
   )
-  const moreActive = ['/mehr', '/daten', '/einstellungen', '/plan', '/analysen', '/wettkaempfe', '/sprungtests', ...(trainer ? [] : ['/bloecke'])].some((p) => loc.pathname.startsWith(p))
+  const moreActive = ['/mehr', '/daten', '/einstellungen', '/plan', '/analysen', '/wettkaempfe', '/sprints', '/sprungtests', ...(trainer ? [] : ['/bloecke'])].some((p) => loc.pathname.startsWith(p))
   return (
     <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur-md lg:hidden" aria-label="Navigation">
       <div className="mx-auto flex h-16 max-w-lg items-stretch">
@@ -229,7 +229,7 @@ export function MorePage() {
     <div className="mx-auto max-w-lg space-y-6">
       <h1 className="text-xl font-semibold">Mehr</h1>
       <ul className="overflow-hidden rounded-2xl border border-line bg-surface">
-        {[...NAV_MAIN.filter((i) => ['/plan', '/wettkaempfe', '/sprungtests', '/analysen', ...(trainer ? [] : ['/bloecke'])].includes(i.to)), ...NAV_SYSTEM].map((i) => (
+        {[...NAV_MAIN.filter((i) => ['/plan', '/wettkaempfe', '/sprints', '/sprungtests', '/analysen', ...(trainer ? [] : ['/bloecke'])].includes(i.to)), ...NAV_SYSTEM].map((i) => (
           <li key={i.to} className="border-b border-line last:border-0">
             <Link to={i.to} className="flex h-14 items-center gap-3 px-4 text-sm font-medium hover:bg-surface-2">
               <i.icon size={18} className="text-fg-2" aria-hidden /> {i.label}

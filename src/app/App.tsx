@@ -24,6 +24,7 @@ const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then(
 const StrengthPage = lazy(() => import('@/features/strength/StrengthPage').then((m) => ({ default: m.StrengthPage })))
 const StrengthDetail = lazy(() => import('@/features/strength/StrengthDetail').then((m) => ({ default: m.StrengthDetail })))
 const JumpPage = lazy(() => import('@/features/jumps/JumpPage').then((m) => ({ default: m.JumpPage })))
+const SprintPage = lazy(() => import('@/features/sprints/SprintPage').then((m) => ({ default: m.SprintPage })))
 const BlocksPage = lazy(() => import('@/features/blocks/BlocksPage').then((m) => ({ default: m.BlocksPage })))
 const PlanList = lazy(() => import('@/features/plan/PlanList').then((m) => ({ default: m.PlanList })))
 const PlanEditor = lazy(() => import('@/features/plan/PlanEditor').then((m) => ({ default: m.PlanEditor })))
@@ -62,6 +63,7 @@ function Routed() {
         <Route path="kraft/:id" element={<StrengthDetail />} />
         <Route path="plan" element={<PlanList />} />
         <Route path="plan/:id" element={<PlanEditor />} />
+        <Route path="sprints" element={<SprintPage />} />
         <Route path="bloecke" element={<BlocksPage />} />
         <Route path="wettkaempfe" element={<CompetitionsPage />} />
         <Route path="sprungtests" element={<JumpPage />} />

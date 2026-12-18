@@ -1,6 +1,6 @@
 # PROJECT_STATUS
 
-_Stand: 18.12.2026 · Version 0.5.1 · Schema v5_
+_Stand: 18.12.2026 · Version 0.6.0 · Schema v6_
 
 ## Deployment
 
@@ -20,6 +20,14 @@ Enode-CSV-Import (blockiert: Enode bietet Einzelsportlern keinen dokumentierten 
   vorhanden, ohne Anmeldung alles gesperrt, Registrierung abgeschaltet.
 - Abgleich mit dem echten Konto auf iPhone und MacBook vom Athleten bestätigt (18.12.2026).
 
+## Sprints am 1080 (v0.6.0)
+
+- `/sprints`: Eingabe aus dem Plan vorbereitet, Bild der Auswertung wird auf dem Gerät gelesen, Korrektur von Hand, Verlauf,
+  Plan-Abgleich. Auch im Tagesplan, auf der Trainer-Startseite und in den Trainingsblöcken.
+- Geprüft mit einem echten Foto (liegt nicht im Repo): alle 5 Läufe richtig, auch gedreht, dunkel, verkleinert. Stark unscharfe Bilder
+  werden komplett zum Prüfen markiert. Online und offline in Chromium getestet.
+- **Offen:** Test in Safari auf dem iPhone. Echtes Bild mit zwei Serien (bisher nur nachgezeichnet). Bedeutung der Klammerwerte.
+
 ## Trainerzugang, Wettkämpfe, Notizen, Blöcke (v0.5.0)
 
 - **Trainerkonto:** eigene Startseite (Tagesbericht mit jedem Satz, Wochenüberblick, Stoßleistung), alle Auswertungen,
@@ -31,7 +39,7 @@ Enode-CSV-Import (blockiert: Enode bietet Einzelsportlern keinen dokumentierten 
   Trainerablauf mit zwei Browsern gegen das echte SQL in PGlite, Upgrade des alten SQL ohne Datenverlust.
 - **v0.5.1:** Erster Bildschirm fragt zuerst nach der Rolle. Trainer mit versehentlich angelegtem, leerem Profil: beim
   Anmelden automatisch ersetzt bzw. „Als Trainer nutzen“ unter Datenverwaltung. Vitest 162/162, Playwright 68 bestanden / 2 übersprungen.
-- **Offen:** Der Athlet muss `supabase/setup.sql` einmal neu ausführen. Trainerzugang mit dem echten Projekt ungetestet.
+- Trainerzugang mit dem echten Projekt vom Athleten bestätigt (18.12.2026).
 
 ## Fertig und getestet (Phase 2a)
 

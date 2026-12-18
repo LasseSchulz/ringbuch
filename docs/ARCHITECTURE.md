@@ -20,7 +20,13 @@ services/*   ── Backup/Restore, CSV-Export, Demo-Daten
   Mehrere Jahre (≈ 50 000 Stöße) sind unkritisch. Ab Kraft-/Wiederholungsdaten (Phase 2)
   werden Abfragen pro Zeitraum/Index geladen.
 
-## Datenmodell (Schema v5)
+## Datenmodell (Schema v6)
+
+Schema v6 (0.6.0) ergänzt `sprintSessions` (Läufe eingebettet, Planziel als Kopie). Planziele liest `parseSprintPlan` aus dem
+Text der Notizblöcke („1080 · 2x3x20m + 10kg“, optional „Ziel 3,80 s“).
+Bild der 1080-Auswertung: `src/services/sprintPhoto/` mit Tesseract.js, selbst gehostet, läuft nur auf dem Gerät. Ablauf: Kopfzeile
+finden → Tabelle entzerren → mehrere Durchgänge und jede Zelle einzeln → Abstimmung. Uneindeutiges wird zum Prüfen markiert.
+Die ~7 MB werden erst bei der ersten Nutzung geladen und danach vom Service Worker behalten.
 
 Schema v5 (0.5.0) ergänzt `coachNotes` (Notiz zu Woche und/oder Übung, `deload`, `loadPct`) und nutzt `competitions`.
 Schreibzugriffe: `src/database/coaching.ts`. `useAppData().trainer` schaltet die Oberfläche auf Ansicht.

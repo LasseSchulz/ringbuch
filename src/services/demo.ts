@@ -5,7 +5,7 @@
 import { getDb } from '@/database/db'
 import { DEFAULT_EXERCISES, defaultSettings } from '@/database/defaults'
 import { emptyPlanDays } from '@/database/strength'
-import type { Exercise, PlanBlock, Season, StrengthSession, StrengthSet, Throw, TrainingPlan, TrainingSession } from '@/types/entities'
+import type { Exercise, PlanBlock, Season, SprintSession, StrengthSession, StrengthSet, Throw, TrainingPlan, TrainingSession } from '@/types/entities'
 import { addDays, todayLocal } from '@/utils/dates'
 import { newId, nowIso } from '@/utils/id'
 
@@ -135,7 +135,23 @@ export async function seedDemoData(): Promise<void> {
     })
   }
 
-  await db.transaction('rw', [db.athletes, db.seasons, db.sessions, db.throws, db.settings, db.exercises, db.plans, db.strengthSessions, db.strengthSets], async () => {
+  const sprintSessions: SprintSession[] = []
+  for (let d = 0; d <= 160; d++) {
+    const date = addDays(start, d)
+    if (new Date(date + 'T12:00:00Z').getUTCDay() !== 3 || r() < 0.15) continue
+    const base = 3.62 - (d / 160) * 0.12 + gauss() * 0.03
+    sprintSessions.push({
+      id: newId(), athleteId, createdAt: now, updatedAt: now, localDate: date, source: 'manual', notes: null,
+      target: { sets: 2, reps: 3, distanceCm: 2000, loadG: 5000, timeMs: null },
+      runs: Array.from({ length: 6 }, (_, i) => {
+        const t = base + i * 0.015 + Math.abs(gauss()) * 0.03
+        return { set: i < 3 ? 1 : 2, distanceCm: 2000, timeMs: Math.round(t * 100) * 10, topSpeedMps: Math.round((25.3 / t) * 100) / 100, loadG: 5000, splitDistanceCm: null, splitTimeMs: null }
+      }),
+    })
+  }
+
+  await db.transaction('rw', [db.athletes, db.seasons, db.sessions, db.throws, db.settings, db.exercises, db.plans, db.strengthSessions, db.strengthSets, db.sprintSessions], async () => {
+    await db.sprintSessions.bulkAdd(sprintSessions)
     await db.exercises.bulkAdd(exercises)
     await db.plans.add(plan)
     await db.strengthSessions.bulkAdd(strengthSessions)

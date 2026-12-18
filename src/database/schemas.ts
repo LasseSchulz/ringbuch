@@ -229,6 +229,31 @@ export const jumpTestSchema = z
   })
   .refine((t) => t.attempts.some((a) => a.heightCm !== null), { message: 'Mindestens ein Versuch mit Sprunghöhe', path: ['attempts'] })
 
+const sprintDistance = z.number().int().min(300, 'Strecke 3–100 m').max(10_000, 'Strecke 3–100 m')
+const sprintLoad = z.number().int().min(0).max(60_000, 'Widerstand höchstens 60 kg')
+const sprintTime = z.number().int().min(500, 'Zeit 0,5–30 s').max(30_000, 'Zeit 0,5–30 s')
+export const sprintSessionSchema = z.object({
+  ...scoped,
+  localDate,
+  runs: z
+    .array(
+      z.object({
+        set: z.number().int().min(1).max(20),
+        distanceCm: sprintDistance,
+        timeMs: sprintTime,
+        topSpeedMps: z.number().min(0.5, 'Höchstgeschwindigkeit 0,5–13 m/s').max(13, 'Höchstgeschwindigkeit 0,5–13 m/s').nullable(),
+        loadG: sprintLoad.nullable(),
+        splitDistanceCm: z.number().int().min(1).max(10_000).nullable(),
+        splitTimeMs: z.number().int().min(1).max(30_000).nullable(),
+      }),
+    )
+    .min(1, 'Mindestens ein Lauf mit Zeit')
+    .max(60),
+  target: z.object({ sets: z.number().int().min(1).max(20), reps: z.number().int().min(1).max(50), distanceCm: sprintDistance, loadG: sprintLoad.nullable(), timeMs: sprintTime.nullable() }).nullable(),
+  source: z.enum(['manual', 'photo']),
+  notes: longText.nullable(),
+})
+
 export const competitionSchema = z.object({
   ...scoped,
   name: z.string().trim().min(1, 'Name fehlt').max(100),

@@ -20,7 +20,7 @@ import { SyncCard } from '@/features/sync/SyncCard'
 import { useSync } from '@/features/sync/useSync'
 import { signOut } from '@/services/sync/manager'
 
-const TABLE_LABEL: Record<string, string> = { settings: 'Einstellungen', athletes: 'Profile', seasons: 'Saisons', sessions: 'Einheiten', throws: 'Stöße', plans: 'Trainingspläne', exercises: 'Übungen', strengthSessions: 'Krafteinheiten', strengthSets: 'Kraftsätze', jumpTests: 'Sprungtests', competitions: 'Wettkämpfe', coachNotes: 'Notizen' }
+const TABLE_LABEL: Record<string, string> = { settings: 'Einstellungen', athletes: 'Profile', seasons: 'Saisons', sessions: 'Einheiten', throws: 'Stöße', plans: 'Trainingspläne', exercises: 'Übungen', strengthSessions: 'Krafteinheiten', strengthSets: 'Kraftsätze', jumpTests: 'Sprungtests', sprintSessions: 'Sprinteinheiten', competitions: 'Wettkämpfe', coachNotes: 'Notizen' }
 
 export function DataPage() {
   const { settings, sessions, throws, mode, today, trainer } = useAppData()

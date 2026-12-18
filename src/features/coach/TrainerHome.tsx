@@ -19,15 +19,16 @@ import type { StrengthSession, TrainingSession, Weekday } from '@/types/entities
 import { cn } from '@/utils/cn'
 import { addDays, fmtDateLong, fmtDateTime, startOfIsoWeek } from '@/utils/dates'
 import { fmtKg, fmtLoadKg, fmtM, fmtMps, fmtNum } from '@/utils/units'
+import { SprintRuns } from '@/features/sprints/SprintRuns'
 import { WeekNote } from './NoteView'
 
 /** Start page of the trainer: what was actually trained, not what is planned. */
 export function TrainerHome() {
-  const { athlete, settings, today, sessions, throws, strengthSessions, strengthSets, jumpTests, plans } = useAppData()
+  const { athlete, settings, today, sessions, throws, strengthSessions, strengthSets, jumpTests, sprintSessions, plans } = useAppData()
   const sync = useSync()
   const reports = useBlockReports()
   const block = reports.filter((r) => r.state === 'current').at(-1)
-  const days = useMemo(() => [...new Set([...sessions, ...strengthSessions, ...jumpTests].map((s) => s.localDate))].sort(), [sessions, strengthSessions, jumpTests])
+  const days = useMemo(() => [...new Set([...sessions, ...strengthSessions, ...jumpTests, ...sprintSessions].map((s) => s.localDate))].sort(), [sessions, strengthSessions, jumpTests, sprintSessions])
   const lastDay = [...days].reverse().find((d) => d <= today) ?? today
   const [picked, setPicked] = useState<string | null>(null)
   const date = picked ?? lastDay
@@ -41,14 +42,14 @@ export function TrainerHome() {
       throws: throws.filter((t) => on(t.localDate) && t.status !== 'skipped').length,
       volume: totalVolumeKg(strengthSets.filter((s) => on(s.localDate))) / 1000,
       ...loadOf([...sessions.filter((s) => on(s.localDate)), ...ss]),
-      att: attendance(plans, { sessions, strengthSessions }, from, to, today),
+      att: attendance(plans, { sessions, strengthSessions, sprintSessions }, from, to, today),
       check: velocityCheck(ss, strengthSets.filter((s) => on(s.localDate))),
     }
   }
   const now = stats(week)
   const prev = stats(addDays(week, -7))
-  const done = now.att.throwing.done + now.att.strength.done
-  const planned = now.att.throwing.planned + now.att.strength.planned
+  const done = now.att.throwing.done + now.att.strength.done + now.att.sprint.done
+  const planned = now.att.throwing.planned + now.att.strength.planned + now.att.sprint.planned
 
   return (
     <div className="space-y-5">
@@ -86,14 +87,14 @@ export function TrainerHome() {
 }
 
 function WeekStrip({ week, selected, onPick }: { week: string; selected: string; onPick: (d: string) => void }) {
-  const { plans, sessions, strengthSessions, today } = useAppData()
+  const { plans, sessions, strengthSessions, sprintSessions, today } = useAppData()
   return (
     <div className="flex gap-1" role="group" aria-label="Tage der Woche">
       {([1, 2, 3, 4, 5, 6, 7] as Weekday[]).map((wd) => {
         const d = addDays(week, wd - 1)
-        const s = dayStatus(plans, { sessions, strengthSessions }, d)
-        const did = s.throwDone || s.strengthDone
-        const open = (s.throwPlanned && !s.throwDone) || (s.strengthPlanned && !s.strengthDone)
+        const s = dayStatus(plans, { sessions, strengthSessions, sprintSessions }, d)
+        const did = s.throwDone || s.strengthDone || s.sprintDone
+        const open = (s.throwPlanned && !s.throwDone) || (s.strengthPlanned && !s.strengthDone) || (s.sprintPlanned && !s.sprintDone)
         const label = did ? (open ? 'teilweise trainiert' : 'trainiert') : open ? (d < today ? 'geplant, nichts eingetragen' : 'geplant') : 'frei'
         return (
           <button key={d} onClick={() => onPick(d)} disabled={d > today} aria-label={`${WEEKDAY_SHORT[wd]}: ${label}`} title={label} className={cn('flex h-12 w-10 flex-col items-center justify-center gap-1 rounded-lg border text-xs disabled:opacity-60', d === selected ? 'border-accent bg-accent-soft' : 'border-line bg-surface')}>
@@ -107,12 +108,13 @@ function WeekStrip({ week, selected, onPick }: { week: string; selected: string;
 }
 
 function DayReport({ date, onDate, days }: { date: string; onDate: (d: string) => void; days: string[] }) {
-  const { today, sessions, strengthSessions, jumpTests, plans } = useAppData()
+  const { today, sessions, strengthSessions, jumpTests, sprintSessions, plans } = useAppData()
   const ts = sessions.filter((s) => s.localDate === date)
   const ss = strengthSessions.filter((s) => s.localDate === date)
+  const sp = sprintSessions.filter((s) => s.localDate === date)
   const js = jumpTests.filter((t) => t.localDate === date)
-  const st = dayStatus(plans, { sessions, strengthSessions }, date)
-  const missing = [st.throwPlanned && !st.throwDone && 'Stoßtraining', st.strengthPlanned && !st.strengthDone && 'Krafttraining'].filter(Boolean)
+  const st = dayStatus(plans, { sessions, strengthSessions, sprintSessions }, date)
+  const missing = [st.throwPlanned && !st.throwDone && 'Stoßtraining', st.strengthPlanned && !st.strengthDone && 'Krafttraining', st.sprintPlanned && !st.sprintDone && 'Sprints'].filter(Boolean)
   const before = [...days].reverse().find((d) => d < date)
   const after = days.find((d) => d > date && d <= today)
   return (
@@ -129,15 +131,21 @@ function DayReport({ date, onDate, days }: { date: string; onDate: (d: string) =
         }
       />
       <div className="space-y-5 px-5 pb-5">
-        {ts.length + ss.length + js.length === 0 && <p className="text-sm text-fg-2">An diesem Tag wurde nichts eingetragen.</p>}
+        {ts.length + ss.length + js.length + sp.length === 0 && <p className="text-sm text-fg-2">An diesem Tag wurde nichts eingetragen.</p>}
         {ts.map((s) => <ThrowReport key={s.id} s={s} />)}
         {ss.map((s) => <StrengthReport key={s.id} s={s} />)}
+        {sp.map((s) => (
+          <section key={s.id} className="text-sm">
+            <Link to="/sprints" className="font-semibold hover:underline">Sprints</Link>
+            <SprintRuns session={s} />
+          </section>
+        ))}
         {js.map((t) => {
           const m = metricsFor(t.type)[0]
           const best = bestOf(metricValues(t, m), m)
           return <p key={t.id} className="num text-sm"><Link to="/sprungtests" className="font-semibold hover:underline">{JUMP_TYPE_LABEL[t.type]}{t.boxHeightCm ? ` (${t.boxHeightCm} cm)` : ''}</Link> · {METRIC_LABEL[m]} {fmtNum(best, m === 'rsi' ? 2 : 1)} {METRIC_UNIT[m]} · {t.attempts.length} Versuche</p>
         })}
-        {missing.length > 0 && <p className="flex items-center gap-2 text-sm text-fg-2"><CalendarRange size={15} aria-hidden /> Laut Plan {date === today ? 'noch offen' : 'nicht eingetragen'}: {missing.join(' und ')}</p>}
+        {missing.length > 0 && <p className="flex items-center gap-2 text-sm text-fg-2"><CalendarRange size={15} aria-hidden /> Laut Plan {date === today ? 'noch offen' : 'nicht eingetragen'}: {missing.join(', ')}</p>}
       </div>
     </Card>
   )

@@ -36,6 +36,13 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'],
+        // text recognition for sprint photos (~7 MB): only loaded and kept on devices that use it
+        globIgnores: ['**/tesseract-core*'],
+        runtimeCaching: [{
+          urlPattern: ({ url }) => /\/assets\/(tesseract-core|eng\.traineddata|eng-)/.test(url.pathname),
+          handler: 'CacheFirst',
+          options: { cacheName: 'ocr', expiration: { maxEntries: 4 } },
+        }],
         // pdf.js worker for the PDF plan import is ~1.5 MB
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: 'index.html',

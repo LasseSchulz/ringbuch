@@ -1,11 +1,11 @@
 import Dexie, { type EntityTable, type Transaction } from 'dexie'
 import type {
   AppSettings, AthleteProfile, CoachNote, Competition, Complaint, DailyCheckIn, Exercise, ImportBatch, ImportMapping, JumpTest,
-  MediaReference, PerformanceGoal, PlannedSession, SavedAnalysis, Season, StrengthRepetition, StrengthSet,
+  MediaReference, PerformanceGoal, PlannedSession, SavedAnalysis, Season, SprintSession, StrengthRepetition, StrengthSet,
   StrengthSession, TestDefinition, TestResult, Throw, TrainingBlock, TrainingPlan, TrainingSession,
 } from '@/types/entities'
 
-export const SCHEMA_VERSION = 5
+export const SCHEMA_VERSION = 6
 
 /** Tables a trainer may change. The server enforces the same list (supabase/setup.sql). */
 export const TRAINER_TABLES: readonly string[] = ['plans', 'competitions', 'coachNotes', 'exercises', 'settings']
@@ -41,6 +41,7 @@ export class RingbuchDB extends Dexie {
   strengthSessions!: EntityTable<StrengthSession, 'id'>
   jumpTests!: EntityTable<JumpTest, 'id'>
   coachNotes!: EntityTable<CoachNote, 'id'>
+  sprintSessions!: EntityTable<SprintSession, 'id'>
   syncState!: EntityTable<SyncState, 'key'>
   syncMeta!: EntityTable<SyncMeta, 'id'>
   // Reserved for later phases (tables exist so no migration is needed to start using them).
@@ -102,6 +103,10 @@ export class RingbuchDB extends Dexie {
     this.version(5).stores({
       coachNotes: 'id, athleteId, weekStart, planId',
     })
+    // 0.6.0: sprints with the 1080 Sprint.
+    this.version(6).stores({
+      sprintSessions: 'id, athleteId, localDate',
+    })
     this.installTrainerGuard()
   }
 
@@ -140,7 +145,7 @@ export async function wipeLocal(db: RingbuchDB): Promise<void> {
 
 /** Tables included in backups, in restore order. */
 export const BACKUP_TABLES = [
-  'settings', 'athletes', 'seasons', 'sessions', 'throws', 'exercises', 'plans', 'strengthSessions', 'strengthSets', 'jumpTests', 'coachNotes',
+  'settings', 'athletes', 'seasons', 'sessions', 'throws', 'exercises', 'plans', 'strengthSessions', 'strengthSets', 'jumpTests', 'sprintSessions', 'coachNotes',
   'trainingBlocks', 'strengthReps', 'testDefinitions', 'testResults',
   'checkIns', 'complaints', 'competitions', 'media', 'goals', 'plannedSessions',
   'importBatches', 'importMappings', 'savedAnalyses',

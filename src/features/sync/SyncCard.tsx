@@ -27,13 +27,13 @@ const CONFIRM: Record<Confirm, { title: string; text: string; button: string }> 
 }
 
 export function SyncCard() {
-  const { settings, trainer, athlete, sessions, strengthSessions, jumpTests, plans, competitions, coachNotes } = useAppData()
+  const { settings, trainer, athlete, sessions, strengthSessions, jumpTests, sprintSessions, plans, competitions, coachNotes } = useAppData()
   const sync = useSync()
   const { run, busy } = useAsyncAction()
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [pw, setPw] = useState<string | null>(null)
   if (!syncAvailable()) return null
-  const unused = !!athlete && [sessions, strengthSessions, jumpTests, plans, competitions, coachNotes].every((l) => l.length === 0)
+  const unused = !!athlete && [sessions, strengthSessions, jumpTests, sprintSessions, plans, competitions, coachNotes].every((l) => l.length === 0)
   const working = busy || sync.busy
 
   return (

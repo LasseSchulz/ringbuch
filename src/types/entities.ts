@@ -283,6 +283,40 @@ export interface JumpTest extends AthleteScoped {
   notes: string | null
 }
 
+// ---------------------------------------------------------------- sprints
+
+/** Planned sprints of a day. */
+export interface SprintTarget {
+  sets: number
+  reps: number
+  distanceCm: number
+  loadG: number | null
+  timeMs: number | null
+}
+
+export interface SprintRun {
+  /** 1-based. */
+  set: number
+  distanceCm: number
+  timeMs: number
+  topSpeedMps: number | null
+  /** Resistance of the machine. null = not recorded, 0 = without resistance. */
+  loadG: number | null
+  /** Second value the 1080 software shows in brackets for some runs, e.g. 5 m in 0.74 s. */
+  splitDistanceCm: number | null
+  splitTimeMs: number | null
+}
+
+/** Resisted sprints of one training day (1080 Sprint). */
+export interface SprintSession extends AthleteScoped {
+  localDate: LocalDate
+  runs: SprintRun[]
+  /** Copy of the plan on that day, so later plan changes do not change the comparison. */
+  target: SprintTarget | null
+  source: 'manual' | 'photo'
+  notes: string | null
+}
+
 // ---------------------------------------------------------------- notes of the trainer
 
 /**

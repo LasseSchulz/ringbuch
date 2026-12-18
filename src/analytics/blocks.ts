@@ -2,10 +2,11 @@
  * Evaluation per training block. A block is a training plan; every day belongs to the plan that covers it
  * (with overlaps the one that started latest, same rule as "Heute laut Plan"). Pure functions.
  */
-import type { JumpTest, StrengthSession, StrengthSet, Throw, TrainingPlan, TrainingSession } from '@/types/entities'
+import type { JumpTest, SprintSession, StrengthSession, StrengthSet, Throw, TrainingPlan, TrainingSession } from '@/types/entities'
 import { addDays, diffDays, isoWeek, startOfIsoWeek } from '@/utils/dates'
 import { planDay, planForDate, weekdayOf } from '@/database/strength'
 import { bestThrow, groupThrows, sessionLoad, summarize, type GroupKey, type ThrowSummary } from './throwing'
+import { planSprint, sprintHistory, sprintSeries, type SprintDay } from './sprints'
 import { setVelocity, setVerdict, totalVolumeKg, type SetVerdict } from './strength'
 import { bestOf, metricsFor, metricValues, seriesKey, seriesLabel } from './jumps'
 
@@ -15,7 +16,9 @@ export interface TrainingData {
   strengthSessions: StrengthSession[]
   strengthSets: StrengthSet[]
   jumpTests: JumpTest[]
+  sprintSessions: SprintSession[]
 }
+type Recorded = Pick<TrainingData, 'sessions' | 'strengthSessions' | 'sprintSessions'>
 
 export interface Attendance {
   planned: number
@@ -64,6 +67,7 @@ export interface BlockReport {
   weeks: BlockWeek[]
   throwing: Attendance
   strength: Attendance
+  sprint: Attendance
   throwCount: number
   /** Training throws only. */
   groups: { key: GroupKey; summary: ThrowSummary }[]
@@ -74,6 +78,8 @@ export interface BlockReport {
   load: number | null
   /** Sessions without RPE or duration: the load is then too low. */
   loadMissing: number
+  /** Per distance and resistance. */
+  sprints: { key: string; distanceCm: number; loadG: number | null; runs: number; days: number; best: number; topSpeed: number | null; first: SprintDay; last: SprintDay }[]
   jumps: { key: string; label: string; metric: string; first: number; last: number; days: number }[]
 }
 
@@ -102,20 +108,22 @@ export function velocityCheck(sessions: StrengthSession[], sets: StrengthSet[]):
 }
 
 /** What a day asks for and whether it was recorded. */
-export function dayStatus(plans: TrainingPlan[], data: Pick<TrainingData, 'sessions' | 'strengthSessions'>, localDate: string) {
+export function dayStatus(plans: TrainingPlan[], data: Recorded, localDate: string) {
   const plan = planForDate(plans, localDate)
   const day = plan ? planDay(plan, weekdayOf(localDate)) : null
   return {
     plan,
     throwPlanned: !!day?.blocks.some((b) => b.throwItems.length > 0),
     strengthPlanned: !!day?.blocks.some((b) => b.strengthItems.length > 0),
+    sprintPlanned: planSprint(day) !== null,
     throwDone: data.sessions.some((s) => s.localDate === localDate),
     strengthDone: data.strengthSessions.some((s) => s.localDate === localDate),
+    sprintDone: data.sprintSessions.some((s) => s.localDate === localDate),
   }
 }
 
-export function attendance(plans: TrainingPlan[], data: Pick<TrainingData, 'sessions' | 'strengthSessions'>, from: string, to: string, today: string, planId?: string): { throwing: Attendance; strength: Attendance } {
-  const r = { throwing: { planned: 0, done: 0 }, strength: { planned: 0, done: 0 } }
+export function attendance(plans: TrainingPlan[], data: Recorded, from: string, to: string, today: string, planId?: string): { throwing: Attendance; strength: Attendance; sprint: Attendance } {
+  const r = { throwing: { planned: 0, done: 0 }, strength: { planned: 0, done: 0 }, sprint: { planned: 0, done: 0 } }
   for (let d = from; d <= to && d <= today; d = addDays(d, 1)) {
     const s = dayStatus(plans, data, d)
     if (planId && s.plan?.id !== planId) continue
@@ -127,6 +135,10 @@ export function attendance(plans: TrainingPlan[], data: Pick<TrainingData, 'sess
     if (s.strengthPlanned && (d < today || s.strengthDone)) {
       r.strength.planned++
       if (s.strengthDone) r.strength.done++
+    }
+    if (s.sprintPlanned && (d < today || s.sprintDone)) {
+      r.sprint.planned++
+      if (s.sprintDone) r.sprint.done++
     }
   }
   return r
@@ -163,6 +175,7 @@ export function blockReport(plan: TrainingPlan, plans: TrainingPlan[], all: Trai
   const throws = all.throws.filter((t) => mine(t.localDate) && t.status !== 'skipped')
   const strengthSessions = all.strengthSessions.filter((s) => mine(s.localDate))
   const sets = all.strengthSets.filter((s) => mine(s.localDate))
+  const sprints = all.sprintSessions.filter((s) => mine(s.localDate))
   const jumps = all.jumpTests.filter((t) => mine(t.localDate))
 
   const weeks: BlockWeek[] = []
@@ -176,7 +189,7 @@ export function blockReport(plan: TrainingPlan, plans: TrainingPlan[], all: Trai
       throws: throws.filter((t) => inWeek(t.localDate)).length,
       volumeKg: totalVolumeKg(sets.filter((s) => inWeek(s.localDate))),
       load: loadOf(ws).load,
-      days: new Set(ws.map((s) => s.localDate)).size,
+      days: new Set([...ws, ...sprints.filter((s) => inWeek(s.localDate))].map((s) => s.localDate)).size,
     })
   }
 
@@ -202,6 +215,11 @@ export function blockReport(plan: TrainingPlan, plans: TrainingPlan[], all: Trai
     volumeKg: totalVolumeKg(sets),
     load: total.load,
     loadMissing: total.missing,
+    sprints: sprintSeries(sprints).map((s) => {
+      const h = sprintHistory(sprints, s.key)
+      const speeds = h.map((d) => d.topSpeed).filter((v): v is number => v !== null)
+      return { ...s, runs: h.reduce((n, d) => n + d.runs.length, 0), days: h.length, best: Math.min(...h.map((d) => d.best)), topSpeed: speeds.length ? Math.max(...speeds) : null, first: h[0], last: h[h.length - 1] }
+    }),
     jumps: jumpKeys.flatMap((key) => {
       const ts = jumps.filter((t) => seriesKey(t) === key).sort((a, b) => a.localDate.localeCompare(b.localDate))
       const metric = metricsFor(ts[0].type)[0]

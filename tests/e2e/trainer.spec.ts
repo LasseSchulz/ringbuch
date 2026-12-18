@@ -118,7 +118,10 @@ test('trainer: access, own start page, plan notes, competition, blocks, end of a
   await expect(t.getByText('Woche 2 von', { exact: false })).toBeVisible()
   await noSideScroll(t)
   await t.screenshot({ path: info.outputPath('trainer-blocks.png'), fullPage: true })
-  for (const r of ['training', 'kraft', 'kraft?tab=analyse', 'sprungtests', 'analysen', 'einstellungen', 'daten', 'mehr']) {
+  await t.goto('/#/sprints')
+  await expect(t.getByText('Alle Sprinttage')).toBeVisible()
+  await expect(t.getByRole('button', { name: /^Sprints (eintragen|vom)/ })).toHaveCount(0)
+  for (const r of ['sprints', 'training', 'kraft', 'kraft?tab=analyse', 'sprungtests', 'analysen', 'einstellungen', 'daten', 'mehr']) {
     await t.goto(`/#/${r}`)
     await expect(t.getByRole('heading').first()).toBeVisible()
     await noSideScroll(t)

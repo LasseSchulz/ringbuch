@@ -1,4 +1,4 @@
-import { FileUp, LineChart, BarChart3, Database, Dumbbell, Activity, HeartPulse, LayoutDashboard, Medal, NotebookPen, CalendarRange, Settings, Target, MoveVertical } from 'lucide-react'
+import { FileUp, LineChart, BarChart3, Database, Dumbbell, Activity, HeartPulse, LayoutDashboard, Medal, NotebookPen, CalendarRange, Settings, Target, MoveVertical, Timer } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 export interface NavItem {
@@ -14,6 +14,7 @@ export const NAV_MAIN: NavItem[] = [
   { to: '/plan', label: 'Trainingsplan', icon: CalendarRange },
   { to: '/bloecke', label: 'Trainingsblöcke', icon: LineChart },
   { to: '/wettkaempfe', label: 'Wettkämpfe', icon: Medal },
+  { to: '/sprints', label: 'Sprints', icon: Timer },
   { to: '/sprungtests', label: 'Sprungtests', icon: MoveVertical },
   { to: '/analysen', label: 'Analysen', icon: BarChart3 },
 ]

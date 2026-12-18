@@ -113,7 +113,7 @@ async function pullAll(t: SyncTransport, after: number) {
   }
 }
 
-const TRAINING_TABLES = ['sessions', 'throws', 'strengthSessions', 'strengthSets', 'jumpTests', 'plans', 'competitions', 'coachNotes'] as const
+const TRAINING_TABLES = ['sessions', 'throws', 'strengthSessions', 'strengthSets', 'jumpTests', 'sprintSessions', 'plans', 'competitions', 'coachNotes'] as const
 /** False for a profile that was only set up and never used. */
 export async function hasTrainingData(db: RingbuchDB): Promise<boolean> {
   for (const t of TRAINING_TABLES) if ((await db.table(t).count()) > 0) return true
