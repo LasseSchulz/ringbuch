@@ -22,7 +22,7 @@ export function SignInForm({ onDone }: { onDone?: () => void }) {
     >
       <Field label="E-Mail">{(id) => <Input id={id} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />}</Field>
       <Field label="Passwort">{(id) => <Input id={id} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />}</Field>
-      <p className="text-xs text-fg-3">Mit der Anmeldung werden deine Trainingsdaten verschlüsselt in dein Supabase-Projekt übertragen und dort gespeichert. Du kannst die Kopie dort jederzeit löschen.</p>
+      <p className="text-xs text-fg-3">Athlet: Deine Trainingsdaten werden verschlüsselt in dein Supabase-Projekt übertragen und dort gespeichert. Du kannst die Kopie dort jederzeit löschen. Trainer: Du siehst danach die Daten deines Athleten.</p>
       <Button type="submit" variant="primary" disabled={busy}>{busy ? 'Wird abgeglichen …' : 'Anmelden und abgleichen'}</Button>
     </form>
   )

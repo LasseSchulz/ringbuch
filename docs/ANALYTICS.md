@@ -52,6 +52,18 @@ Nicht umgesetzt (bewusst): 1RM-Schätzung. Sie braucht eine übungsspezifische m
 (MVT), die individuell bestimmt werden muss; `Exercise.mvtMps` ist dafür reserviert.
 Mittlere und maximale Geschwindigkeit werden nie gemischt (`meanVelocityMps` vs. `peakVelocityMps`).
 
+## Trainingsblöcke
+
+Ein Block ist ein Trainingsplan. Jeder Tag gehört zum Plan, der ihn abdeckt (bei Überschneidung zum später begonnenen).
+
+| Kennzahl | Definition |
+|---|---|
+| Gemacht / geplant | Plantage mit Stößen bzw. Kraft bis gestern; heute zählt erst, wenn eine Einheit eingetragen ist. |
+| Erster → letzter Tag | schwerster Satz (bei Gleichstand mehr Wdh.) am ersten und letzten Tag der Übung, ohne Deload-Wochen, ab 2 Tagen. |
+| Pro Woche | Mittel über Wochen mit Training. |
+| Zu schwer | Unter Ziel, Verlust zu hoch oder nicht alle Wdh. |
+| Stoßweiten | nur Training, je Kugel und Technik. Wettkämpfe getrennt. |
+
 ## Sprungtests
 
 | Kennzahl | Definition |

@@ -27,7 +27,7 @@ import { cn } from '@/utils/cn'
 export function SessionDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { sessions, throws, settings } = useAppData()
+  const { sessions, throws, settings, trainer } = useAppData()
   const { run } = useAsyncAction()
   const session = sessions.find((s) => s.id === id)
   const ts = useMemo(() => throws.filter((t) => t.sessionId === id).sort((a, b) => a.attemptNo - b.attemptNo), [throws, id])
@@ -61,13 +61,13 @@ export function SessionDetail() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => run(async () => { if (session.status === 'completed') await reopenSession(session.id); navigate(`/live/${session.id}`) })}>
+          {!trainer && <><Button onClick={() => run(async () => { if (session.status === 'completed') await reopenSession(session.id); navigate(`/live/${session.id}`) })}>
             {session.status === 'active' ? <><Play size={15} /> Fortsetzen</> : <><Plus size={15} /> Stöße ergänzen</>}
           </Button>
           <Button onClick={() => setEditMeta(true)}><Pencil size={15} /> Bearbeiten</Button>
-          <Button onClick={() => navigate(`/eintragen?from=${session.id}`)} title="Neue Einheit mit denselben Einstellungen"><Copy size={15} /> Duplizieren</Button>
+          <Button onClick={() => navigate(`/eintragen?from=${session.id}`)} title="Neue Einheit mit denselben Einstellungen"><Copy size={15} /> Duplizieren</Button></>}
           <Button onClick={() => downloadText(`ringbuch-einheit-${session.localDate}.csv`, throwsToCsv(ts, [session], settings))} disabled={ts.length === 0}><Download size={15} /> CSV</Button>
-          <Button variant="danger-outline" onClick={() => setConfirmDelete(true)} aria-label="Einheit löschen"><Trash2 size={15} /></Button>
+          {!trainer && <Button variant="danger-outline" onClick={() => setConfirmDelete(true)} aria-label="Einheit löschen"><Trash2 size={15} /></Button>}
         </div>
       </div>
 
@@ -83,7 +83,7 @@ export function SessionDetail() {
       </Card>
 
       {ts.length === 0 ? (
-        <Card><EmptyState icon={Plus} title="Keine Versuche erfasst" text="Ergänze Stöße über den Live-Modus." /></Card>
+        <Card><EmptyState icon={Plus} title="Keine Versuche erfasst" text={trainer ? undefined : 'Ergänze Stöße über den Live-Modus.'} /></Card>
       ) : (
         <>
           <div className="grid gap-4 xl:grid-cols-2">
@@ -93,7 +93,7 @@ export function SessionDetail() {
           </div>
           <AttemptsChart throws={ts} />
           <Card>
-            <CardHeader title="Alle Versuche" subtitle="Antippen zum Bearbeiten" />
+            <CardHeader title="Alle Versuche" subtitle={trainer ? undefined : 'Antippen zum Bearbeiten'} />
             <CardBody className="overflow-x-auto px-0 sm:px-0">
               <table className="w-full min-w-[560px] text-sm">
                 <thead>
@@ -122,7 +122,7 @@ export function SessionDetail() {
                         {[...t.tags.map((k) => tagLabel(settings, k)), t.notes].filter(Boolean).join(' · ') || ''}
                       </td>
                       <td className="px-4 py-2.5 text-right sm:px-5">
-                        <Button variant="ghost" size="sm" onClick={() => setEditing(t)} aria-label={`Versuch ${t.attemptNo} bearbeiten`}><Pencil size={14} /></Button>
+                        {!trainer && <Button variant="ghost" size="sm" onClick={() => setEditing(t)} aria-label={`Versuch ${t.attemptNo} bearbeiten`}><Pencil size={14} /></Button>}
                       </td>
                     </tr>
                   ))}

@@ -22,7 +22,7 @@ import { StrengthFinishDialog } from './StrengthFinishDialog'
 export function StrengthDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { strengthSessions, strengthSets, exercises, plans, athlete, settings, activeStrengthSession } = useAppData()
+  const { strengthSessions, strengthSets, exercises, plans, athlete, settings, activeStrengthSession, trainer } = useAppData()
   const { run, busy } = useAsyncAction()
   const session = strengthSessions.find((s) => s.id === id)
   const sets = useMemo(() => strengthSets.filter((s) => s.sessionId === id), [strengthSets, id])
@@ -48,7 +48,7 @@ export function StrengthDetail() {
             {session.status === 'active' && ' · läuft'}
           </>
         }
-        actions={
+        actions={trainer ? undefined :
           <>
             {session.status === 'active' ? (
               <Link to={`/kraft/live/${session.id}`}><Button variant="primary" tabIndex={-1}><Play size={16} /> Fortsetzen</Button></Link>
@@ -114,7 +114,7 @@ export function StrengthDetail() {
                       {es.map((s) => {
                         const fb = feedbackFor(s, item ?? null)
                         return (
-                          <tr key={s.id} onClick={() => setEditing(s)} className="num cursor-pointer border-t border-line hover:bg-surface-2">
+                          <tr key={s.id} onClick={trainer ? undefined : () => setEditing(s)} className={cn('num border-t border-line', !trainer && 'cursor-pointer hover:bg-surface-2')}>
                             <td className="px-3 py-2 text-fg-2">{s.setNo}</td>
                             <td className="px-3 py-2 text-right font-medium">{fmtLoadKg(s.loadG)} kg</td>
                             <td className="px-3 py-2 text-right">{s.reps}</td>

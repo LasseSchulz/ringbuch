@@ -10,10 +10,11 @@ import { addDays, fmtDate } from '@/utils/dates'
 import type { TrainingPlan, Weekday } from '@/types/entities'
 import { WEEKDAY_LABEL, fmtStrengthItem, fmtThrowItem } from './format'
 import { cn } from '@/utils/cn'
+import { ExerciseNote, WeekNote } from '@/features/coach/NoteView'
 
 /** Today's plan day with quick-start buttons. Lets the athlete browse to other days of the week. */
 export function TodayPlan({ className }: { className?: string }) {
-  const { plans, today, settings, exercises, athlete, activeSession, activeStrengthSession } = useAppData()
+  const { plans, today, settings, exercises, athlete, activeSession, activeStrengthSession, trainer } = useAppData()
   const navigate = useNavigate()
   const { run, busy } = useAsyncAction()
   const [offset, setOffset] = useState(0)
@@ -53,7 +54,7 @@ export function TodayPlan({ className }: { className?: string }) {
   return (
     <Card className={className}>
       <CardHeader
-        title={offset === 0 ? `Heute laut Plan · ${WEEKDAY_LABEL[weekday]}` : `${WEEKDAY_LABEL[weekday]}, ${fmtDate(date)}`}
+        title={offset === 0 ? `${trainer ? 'Heute geplant' : 'Heute laut Plan'} · ${WEEKDAY_LABEL[weekday]}` : `${WEEKDAY_LABEL[weekday]}, ${fmtDate(date)}`}
         subtitle={plan ? <Link to={`/plan/${plan.id}`} className="hover:underline">{plan.name}</Link> : 'Für diesen Tag gibt es keinen Plan'}
         action={
           <div className="flex items-center gap-1">
@@ -64,6 +65,7 @@ export function TodayPlan({ className }: { className?: string }) {
         }
       />
       <div className="px-5 pb-5">
+        <WeekNote date={date} className="mb-4" />
         {!plan || !day ? (
           <p className="text-sm text-fg-2">Kein Plan deckt dieses Datum ab.</p>
         ) : day.blocks.length === 0 ? (
@@ -79,12 +81,12 @@ export function TodayPlan({ className }: { className?: string }) {
                     {b.title}
                   </div>
                   {b.throwItems.map((t) => <div key={t.id} className="num text-fg-2">{fmtThrowItem(settings, t)}</div>)}
-                  {b.strengthItems.map((s) => <div key={s.id} className="num text-fg-2">{fmtStrengthItem(exercises, s)}</div>)}
+                  {b.strengthItems.map((s) => <div key={s.id} className="num text-fg-2">{fmtStrengthItem(exercises, s)}<ExerciseNote exerciseId={s.exerciseId} date={date} planId={plan?.id ?? null} className="my-1 text-fg" /></div>)}
                   {b.text && <div className="whitespace-pre-line text-fg-2">{b.text}</div>}
                 </li>
               ))}
             </ul>
-            {(hasThrows || strengthItems.length > 0) && (
+            {!trainer && (hasThrows || strengthItems.length > 0) && (
               <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
                 {hasThrows && (
                   <Button variant="primary" onClick={() => startThrow(plan, weekday)}>

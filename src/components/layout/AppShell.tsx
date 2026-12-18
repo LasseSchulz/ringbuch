@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { ChevronsLeft, ChevronsRight, CloudOff, Wifi, Plus, HardDriveDownload, Settings, Home, Target, Dumbbell, Menu, FlaskConical, Lock } from 'lucide-react'
+import { ChevronsLeft, ChevronsRight, CloudOff, Wifi, Plus, HardDriveDownload, Settings, Home, Target, Dumbbell, Menu, LineChart, FlaskConical, Lock } from 'lucide-react'
 import { NAV_MAIN, NAV_SYSTEM, ROADMAP } from './nav'
 import { useSync } from '@/features/sync/useSync'
 import { useAppData } from '@/hooks/useAppData'
@@ -25,7 +25,7 @@ export function AppShell() {
     localStorage.setItem('ringbuch.sidebar', collapsed ? 'open' : 'collapsed')
     setCollapsed(!collapsed)
   }
-  const { mode } = useAppData()
+  const { mode, trainer } = useAppData()
   return (
     <div className="flex min-h-full">
       <aside className={cn('sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-surface lg:flex', collapsed ? 'w-[68px]' : 'w-60')}>
@@ -36,7 +36,7 @@ export function AppShell() {
         <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-2" aria-label="Hauptnavigation">
           <NavGroup items={NAV_MAIN} collapsed={collapsed} />
           <NavGroup items={NAV_SYSTEM} collapsed={collapsed} title="System" />
-          {!collapsed && (
+          {!collapsed && !trainer && (
             <div>
               <div className="mb-1.5 px-2 text-[11px] font-medium uppercase tracking-wider text-fg-3">In Entwicklung</div>
               <ul className="space-y-0.5">
@@ -130,7 +130,7 @@ function DemoBanner() {
 }
 
 function Header() {
-  const { today, seasons, season, setSeasonId } = useAppData()
+  const { today, seasons, season, setSeasonId, trainer } = useAppData()
   const online = useOnline()
   const sync = useSync()
   const backup = useBackupStatus()
@@ -165,7 +165,7 @@ function Header() {
             <CloudOff size={15} aria-hidden /> Abgleich pausiert
           </Link>
         )}
-        <Link
+        {!trainer && <><Link
           to="/daten"
           className={cn('flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs hover:bg-surface-2', backup.overdue ? 'text-warning' : 'text-fg-3')}
           title={backup.last ? `Letztes Backup: vor ${backup.age} Tag(en)` : 'Noch kein Backup erstellt'}
@@ -178,7 +178,7 @@ function Header() {
           <Button variant="primary" size="md" tabIndex={-1}>
             <Plus size={16} /> Eintragen
           </Button>
-        </Link>
+        </Link></>}
         <Link to="/einstellungen" className="hidden rounded-lg p-2 text-fg-2 hover:bg-surface-2 hover:text-fg lg:block" aria-label="Einstellungen">
           <Settings size={18} />
         </Link>
@@ -189,7 +189,7 @@ function Header() {
 
 function BottomNav() {
   const loc = useLocation()
-  const { activeSession, activeStrengthSession } = useAppData()
+  const { activeSession, activeStrengthSession, trainer } = useAppData()
   const running = activeSession ? `/live/${activeSession.id}` : activeStrengthSession ? `/kraft/live/${activeStrengthSession.id}` : null
   const item = (to: string, label: string, Icon: typeof Home, end = false) => (
     <NavLink to={to} end={end} className={({ isActive }) => cn('flex flex-1 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium', isActive ? 'text-accent' : 'text-fg-2')}>
@@ -197,13 +197,13 @@ function BottomNav() {
       {label}
     </NavLink>
   )
-  const moreActive = ['/mehr', '/daten', '/einstellungen', '/plan', '/analysen'].some((p) => loc.pathname.startsWith(p))
+  const moreActive = ['/mehr', '/daten', '/einstellungen', '/plan', '/analysen', '/wettkaempfe', '/sprungtests', ...(trainer ? [] : ['/bloecke'])].some((p) => loc.pathname.startsWith(p))
   return (
     <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur-md lg:hidden" aria-label="Navigation">
       <div className="mx-auto flex h-16 max-w-lg items-stretch">
         {item('/', 'Home', Home, true)}
         {item('/training', 'Training', Target)}
-        <div className="flex flex-1 items-center justify-center">
+        {trainer ? item('/bloecke', 'Blöcke', LineChart) : <div className="flex flex-1 items-center justify-center">
           <Link
             to={running ?? '/eintragen'}
             className="relative -mt-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-white shadow-lg shadow-accent/30 ring-4 ring-bg"
@@ -212,7 +212,7 @@ function BottomNav() {
             <Plus size={26} />
             {running && <span className="absolute -right-1 -top-1 h-3.5 w-3.5 rounded-full border-2 border-bg bg-success" aria-hidden />}
           </Link>
-        </div>
+        </div>}
         {item('/kraft', 'Kraft', Dumbbell)}
         <NavLink to="/mehr" className={cn('flex flex-1 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium', moreActive ? 'text-accent' : 'text-fg-2')}>
           <Menu size={21} aria-hidden />
@@ -224,11 +224,12 @@ function BottomNav() {
 }
 
 export function MorePage() {
+  const { trainer } = useAppData()
   return (
     <div className="mx-auto max-w-lg space-y-6">
       <h1 className="text-xl font-semibold">Mehr</h1>
       <ul className="overflow-hidden rounded-2xl border border-line bg-surface">
-        {[...NAV_MAIN.filter((i) => ['/plan', '/sprungtests', '/analysen'].includes(i.to)), ...NAV_SYSTEM].map((i) => (
+        {[...NAV_MAIN.filter((i) => ['/plan', '/wettkaempfe', '/sprungtests', '/analysen', ...(trainer ? [] : ['/bloecke'])].includes(i.to)), ...NAV_SYSTEM].map((i) => (
           <li key={i.to} className="border-b border-line last:border-0">
             <Link to={i.to} className="flex h-14 items-center gap-3 px-4 text-sm font-medium hover:bg-surface-2">
               <i.icon size={18} className="text-fg-2" aria-hidden /> {i.label}
@@ -236,7 +237,7 @@ export function MorePage() {
           </li>
         ))}
       </ul>
-      <div>
+      {!trainer && <div>
         <h2 className="mb-2 text-xs font-medium uppercase tracking-wider text-fg-3">In Entwicklung</h2>
         <ul className="rounded-2xl border border-line bg-surface">
           {ROADMAP.map((r) => (
@@ -248,7 +249,7 @@ export function MorePage() {
           ))}
         </ul>
         <p className="mt-2 text-xs text-fg-3">Diese Module sind geplant und noch nicht verfügbar.</p>
-      </div>
+      </div>}
     </div>
   )
 }

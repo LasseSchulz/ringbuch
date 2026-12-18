@@ -10,10 +10,20 @@ der Abgleich (`src/services/sync/`) tauscht nur Unterschiede aus.
   Design und Backup-Datum bleiben pro Gerät.
 - **Auslöser:** Start, Änderung (3 s), wieder online, App im Vordergrund, jede Minute.
 - **Anhalten** statt raten: anderes Profil, gelöschte Cloud-Kopie, Daten einer neueren App-Version.
-- **Zugriff:** `supabase/setup.sql`, Row Level Security, jedes Konto sieht nur eigene Zeilen. Der Publishable Key ist
+- **Zugriff:** `supabase/setup.sql`, Row Level Security, jedes Konto sieht nur eigene Zeilen, ein freigeschalteter Trainer auch die seines Athleten. Der Publishable Key ist
   öffentlich. Ein Secret Key darf nie in den Code.
 - **Anmeldung:** E-Mail + Passwort. Login-Links würden auf iOS in Safari statt in der installierten App öffnen.
   Konten legt der Athlet im Dashboard an, öffentliche Registrierung ist abgeschaltet.
+
+## Trainerzugang
+
+- `sync_members` verbindet Athlet und Trainer. Eintragen und entfernen kann nur der Athlet (Karte „Trainerzugang“ unter `/daten`).
+- Der Trainer liest alles. Schreiben darf er `plans`, `competitions`, `coachNotes`, dazu `exercises` (ohne Löschen) und von
+  `settings` nur Techniken und Kugelgewichte (braucht der Plan-Import). `sync_push` prüft das auf dem Server.
+- Ein Konto mit eigenen Trainingsdaten kann kein Trainer werden. Den Zugang deshalb in einem anderen Browser testen.
+- Abmelden oder Ende des Zugangs entfernt die Kopie auf dem Trainergerät, sobald es online ist.
+
+Einrichten: `setup.sql` erneut ausführen (Daten bleiben) → Konto unter Authentication → Users anlegen → E-Mail in der App freischalten.
 
 ## Einrichtung
 

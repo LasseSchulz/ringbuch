@@ -25,16 +25,16 @@ type Tab = 'einheiten' | 'analyse' | 'uebungen'
 export function StrengthPage() {
   const [params, setParams] = useSearchParams()
   const tab = (params.get('tab') as Tab) || 'einheiten'
-  const { activeStrengthSession, athlete, settings } = useAppData()
+  const { activeStrengthSession, athlete, settings, trainer } = useAppData()
   const navigate = useNavigate()
   const { run, busy } = useAsyncAction()
   return (
     <div>
       <PageHeader
         title="Kraftraum"
-        subtitle="Sätze mit Gewicht und Enode-Werten erfassen und auswerten"
+        subtitle={trainer ? 'Alle Krafteinheiten mit Gewichten und Geschwindigkeiten' : 'Sätze mit Gewicht und Enode-Werten erfassen und auswerten'}
         actions={
-          activeStrengthSession ? (
+          trainer ? undefined : activeStrengthSession ? (
             <Link to={`/kraft/live/${activeStrengthSession.id}`}><Button variant="primary" tabIndex={-1}><Play size={16} /> Laufende Einheit</Button></Link>
           ) : (
             <Button
@@ -67,7 +67,7 @@ export function StrengthPage() {
 }
 
 function SessionsTab() {
-  const { strengthSessions, strengthSets, exercises, plans } = useAppData()
+  const { strengthSessions, strengthSets, exercises, plans, trainer } = useAppData()
   const rows = useMemo(
     () =>
       [...strengthSessions]
@@ -80,14 +80,14 @@ function SessionsTab() {
     [strengthSessions, strengthSets, plans],
   )
   if (rows.length === 0) {
-    return <EmptyState icon={Dumbbell} title="Noch keine Krafteinheit" text="Starte eine Einheit über „Heute laut Plan“ auf dem Dashboard oder als freie Krafteinheit." />
+    return <EmptyState icon={Dumbbell} title="Noch keine Krafteinheit" text={trainer ? undefined : 'Starte eine Einheit über „Heute laut Plan“ auf dem Dashboard oder als freie Krafteinheit.'} />
   }
   return (
     <Card>
       <ul>
         {rows.map(({ s, sets, exIds, hit, plan }) => (
           <li key={s.id} className="border-b border-line last:border-0">
-            <Link to={s.status === 'active' ? `/kraft/live/${s.id}` : `/kraft/${s.id}`} className="flex items-center gap-4 px-4 py-3 hover:bg-surface-2 sm:px-5">
+            <Link to={s.status === 'active' && !trainer ? `/kraft/live/${s.id}` : `/kraft/${s.id}`} className="flex items-center gap-4 px-4 py-3 hover:bg-surface-2 sm:px-5">
               <div className="w-20 shrink-0">
                 <div className="text-sm font-semibold">{fmtDateShort(s.localDate)}</div>
                 <div className="text-xs text-fg-3">{new Date(`${s.localDate}T12:00:00`).getFullYear()}</div>

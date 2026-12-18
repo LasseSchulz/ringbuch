@@ -283,6 +283,23 @@ export interface JumpTest extends AthleteScoped {
   notes: string | null
 }
 
+// ---------------------------------------------------------------- notes of the trainer
+
+/**
+ * Week note: `weekStart` set, `exerciseId` null. Exercise note: `exerciseId` set, valid for one week
+ * (`weekStart`) or for the whole plan (`planId`, `weekStart` null).
+ */
+export interface CoachNote extends AthleteScoped {
+  planId: Id | null
+  /** Monday of the week. */
+  weekStart: LocalDate | null
+  exerciseId: Id | null
+  deload: boolean
+  /** Suggested load in percent of the usual load. */
+  loadPct: number | null
+  text: string | null
+}
+
 // ---------------------------------------------------------------- Phase 3+ (schema reserved, UI not yet built)
 
 export interface TrainingBlock extends AthleteScoped {

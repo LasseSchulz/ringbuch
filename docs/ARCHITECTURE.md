@@ -20,7 +20,11 @@ services/*   ── Backup/Restore, CSV-Export, Demo-Daten
   Mehrere Jahre (≈ 50 000 Stöße) sind unkritisch. Ab Kraft-/Wiederholungsdaten (Phase 2)
   werden Abfragen pro Zeitraum/Index geladen.
 
-## Datenmodell (Schema v3)
+## Datenmodell (Schema v5)
+
+Schema v5 (0.5.0) ergänzt `coachNotes` (Notiz zu Woche und/oder Übung, `deload`, `loadPct`) und nutzt `competitions`.
+Schreibzugriffe: `src/database/coaching.ts`. `useAppData().trainer` schaltet die Oberfläche auf Ansicht.
+Schema v4 (0.4.0) ergänzt `syncState` und `syncMeta`.
 
 Schema v3 (0.3.0) ergänzt `jumpTests` (eine Sprungart an einem Testtag, Versuche eingebettet) und optionale Felder ohne
 Datenmigration: `StrengthSet.repVelocitiesMps`, `TrainingSession.withDistance` (fehlt = true), `repsText`/`note` an

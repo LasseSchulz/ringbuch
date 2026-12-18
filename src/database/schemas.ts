@@ -229,6 +229,39 @@ export const jumpTestSchema = z
   })
   .refine((t) => t.attempts.some((a) => a.heightCm !== null), { message: 'Mindestens ein Versuch mit Sprunghöhe', path: ['attempts'] })
 
+export const competitionSchema = z.object({
+  ...scoped,
+  name: z.string().trim().min(1, 'Name fehlt').max(100),
+  localDate,
+  startTime: z.string().regex(/^\d{2}:\d{2}$/, 'Uhrzeit im Format HH:MM').nullable(),
+  location: shortText.nullable(),
+  environment: z.enum(['indoor', 'outdoor']),
+  category: shortText.nullable(),
+  importance: z.enum(['buildup', 'regular', 'qualification', 'championship', 'peak']),
+  shotWeightG: z.number().int().min(1000).max(30000),
+  status: z.enum(['planned', 'completed', 'cancelled']),
+  placement: z.number().int().min(1).max(999).nullable(),
+  fieldSize: z.number().int().min(1).max(999).nullable(),
+  conditions: shortText.nullable(),
+  goals: longText.nullable(),
+  notes: longText.nullable(),
+  resultSource: shortText.nullable(),
+  sessionId: id.nullable(),
+})
+
+export const coachNoteSchema = z
+  .object({
+    ...scoped,
+    planId: id.nullable(),
+    weekStart: localDate.nullable(),
+    exerciseId: id.nullable(),
+    deload: z.boolean(),
+    loadPct: z.number().int().min(10, 'Gewicht 10–150 %').max(150, 'Gewicht 10–150 %').nullable(),
+    text: z.string().max(2000).nullable(),
+  })
+  .refine((n) => n.weekStart !== null || (n.exerciseId !== null && n.planId !== null), { message: 'Woche oder Übung fehlt' })
+  .refine((n) => !!n.text || n.deload || n.loadPct !== null, { message: 'Notiz ist leer', path: ['text'] })
+
 /** Tables without a UI yet are validated loosely (object with id) so backups round-trip them. */
 export const looseRecordSchema = z.object({ id }).passthrough()
 

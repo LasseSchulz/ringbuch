@@ -16,14 +16,14 @@ import { fmtKg, parseKg } from '@/utils/units'
 import { APP_VERSION } from '@/services/backup'
 
 export function SettingsPage() {
-  const { settings, athlete, seasons, throws } = useAppData()
+  const { settings, athlete, seasons, throws, trainer } = useAppData()
   const { run } = useAsyncAction()
   useApplyTheme(settings.theme)
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <PageHeader title="Einstellungen" />
       <div className="grid gap-4 md:grid-cols-2">
-        <ProfileCard />
+        {!trainer && <ProfileCard />}
         <Card>
           <CardHeader title="Darstellung & Allgemein" />
           <CardBody className="space-y-4">
@@ -31,7 +31,7 @@ export function SettingsPage() {
               <div className="mb-1.5 text-xs font-medium text-fg-2">Theme</div>
               <Segmented ariaLabel="Theme" options={[{ value: 'dark', label: 'Dunkel' }, { value: 'light', label: 'Hell' }, { value: 'system', label: 'System' }]} value={settings.theme} onChange={(v) => run(() => updateSettings({ theme: v }))} />
             </div>
-            <Field label="Zeitzone für Trainingstage" hint="Bestimmt, zu welchem Tag eine Einheit zählt">
+            {!trainer && <><Field label="Zeitzone für Trainingstage" hint="Bestimmt, zu welchem Tag eine Einheit zählt">
               {(id) => (
                 <Select id={id} value={settings.timeZone} onChange={(e) => run(() => updateSettings({ timeZone: e.target.value }))}>
                   {['Europe/Berlin', 'Europe/London', 'Europe/Lisbon', 'America/New_York', 'America/Los_Angeles', 'Asia/Tokyo', 'Australia/Sydney'].map((z) => <option key={z}>{z}</option>)}
@@ -45,12 +45,13 @@ export function SettingsPage() {
                 </Select>
               )}
             </Field>
+            </>}
             <p className="text-xs text-fg-3">Sprache: Deutsch · Einheiten: m, kg, m/s, W · Datumsformat TT.MM.JJJJ</p>
           </CardBody>
         </Card>
       </div>
 
-      <SeasonsCard seasons={seasons} athleteId={athlete?.id ?? ''} />
+      {!trainer && <><SeasonsCard seasons={seasons} athleteId={athlete?.id ?? ''} />
       <WeightsCard usedWeights={new Set(throws.map((t) => t.shotWeightG))} />
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -58,13 +59,13 @@ export function SettingsPage() {
         <OptionsCard title="Trainingsarten" subtitle="„Wettkampf“ zählt für offizielle PB/SB" options={settings.sessionTypes} onChange={(o) => run(() => updateSettings({ sessionTypes: o }))} prefix="type" />
         <OptionsCard title="Technik-Schlagworte" subtitle="Für Schwerpunkte und einzelne Stöße" options={settings.techniqueTags} onChange={(o) => run(() => updateSettings({ techniqueTags: o }))} prefix="tag" />
         <FoulReasonsCard />
-      </div>
+      </div></>}
 
       <Card>
         <CardHeader title="Über RINGBUCH" />
         <CardBody className="space-y-2 text-sm text-fg-2">
           <p>Version {APP_VERSION}</p>
-          <p>Keine Tracker, keine Werbung, keine Datenübertragung. Alle Daten bleiben auf diesem Gerät.</p>
+          <p>Keine Tracker, keine Werbung. Ohne Geräteabgleich bleiben alle Daten auf diesem Gerät.</p>
           <p>Auswertungen sind Entscheidungsunterstützung und ersetzen weder Trainer noch ärztliche oder physiotherapeutische Beurteilung.</p>
         </CardBody>
       </Card>

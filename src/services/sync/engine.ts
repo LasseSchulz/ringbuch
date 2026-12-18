@@ -8,7 +8,7 @@
  * - Pulled data is applied in one transaction. A lost connection never leaves half a state.
  */
 import type { Table } from 'dexie'
-import { BACKUP_TABLES, SCHEMA_VERSION, type RingbuchDB, type SyncState } from '@/database/db'
+import { BACKUP_TABLES, SCHEMA_VERSION, TRAINER_TABLES, allowSyncWrites, type RingbuchDB, type SyncState } from '@/database/db'
 
 export interface RemoteRow {
   tbl: string
@@ -122,21 +122,27 @@ export interface SyncResult {
 
 /**
  * One complete sync. `owner` is the account id; another account than last time starts from scratch.
+ * `trainer`: the data belongs to an athlete, only TRAINER_TABLES are sent.
  * `replaceLocal`: discard the data of this device and take over the cloud data (only after confirmation).
  */
-export async function syncOnce(db: RingbuchDB, transport: SyncTransport, owner: string, opts: { replaceLocal?: boolean; now?: () => number } = {}): Promise<SyncResult> {
+export async function syncOnce(db: RingbuchDB, transport: SyncTransport, owner: string, opts: { replaceLocal?: boolean; trainer?: boolean; now?: () => number } = {}): Promise<SyncResult> {
   const now = opts.now ?? Date.now
+  const trainer = opts.trainer ?? false
   let meta = await db.syncMeta.get('sync')
   if (meta && meta.owner !== owner) {
     await resetSyncState(db)
     meta = undefined
   }
+  // Own data on this device must never silently turn into the read-only copy of a trainer, or the other way round.
+  const roleChanged = !opts.replaceLocal && (meta ? (meta.role === 'trainer') !== trainer : trainer)
+  if (roleChanged && (await db.settings.get('app'))?.athleteId) throw new SyncError('other-profile')
   const remote = await pullAll(transport, opts.replaceLocal ? 0 : meta?.cursor ?? 0)
   if (meta && meta.epoch !== remote.epoch) throw new SyncError('wiped')
   if (remote.rows.some((r) => r.schema > SCHEMA_VERSION)) throw new SyncError('app-outdated')
 
   let received = 0
-  const pending = await db.transaction('rw', tables(db), async () => {
+  const pending = await db.transaction('rw', tables(db), async (tx) => {
+    allowSyncWrites(tx)
     const remoteSettings = remote.rows.find((r) => r.tbl === 'settings')?.data as { athleteId?: string | null } | undefined
     const localSettings = await db.settings.get('app')
     if (opts.replaceLocal) {
@@ -188,11 +194,12 @@ export async function syncOnce(db: RingbuchDB, transport: SyncTransport, owner: 
       newStates.push(states.get(key)!)
     }
     if (newStates.length) await db.syncState.bulkPut(newStates)
-    if (!meta || meta.cursor !== remote.cursor || opts.replaceLocal) await db.syncMeta.put({ id: 'sync', owner, epoch: remote.epoch, cursor: remote.cursor })
+    if (!meta || meta.cursor !== remote.cursor || opts.replaceLocal) await db.syncMeta.put({ id: 'sync', owner, epoch: remote.epoch, cursor: remote.cursor, ...(trainer && { role: 'trainer' as const }) })
 
     // what is different from the last synced version now has to be sent
     const out: { item: PushItem; hash: string | null }[] = []
     for (const [key, { tbl, row }] of local) {
+      if (trainer && !TRAINER_TABLES.includes(tbl)) continue
       if (tbl === 'settings' && !row.onboardingDone) continue
       const s = states.get(key)
       const h = hashOf(tbl, row)
@@ -201,10 +208,13 @@ export async function syncOnce(db: RingbuchDB, transport: SyncTransport, owner: 
     for (const [key, s] of states) {
       if (s.hash === null || local.has(key) || key.startsWith('settings|')) continue
       const i = key.indexOf('|')
+      if (trainer && !TRAINER_TABLES.includes(key.slice(0, i))) continue
       out.push({ hash: null, item: { tbl: key.slice(0, i), id: key.slice(i + 1), data: null, deleted: true, ts: changeTs(undefined, s, now()), schema: SCHEMA_VERSION } })
     }
     return out
   })
+
+  db.trainer = trainer
 
   let sent = 0
   for (let i = 0; i < pending.length; i += CHUNK) {

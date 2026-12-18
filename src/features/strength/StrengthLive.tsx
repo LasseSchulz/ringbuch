@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Check, Flag, Minus, Plus, X } from 'lucide-react'
+import { ExerciseNote } from '@/features/coach/NoteView'
 import { useAppData } from '@/hooks/useAppData'
 import { useToast } from '@/components/ui/Toast'
 import { Button } from '@/components/ui/Button'
@@ -193,6 +194,7 @@ export function StrengthLive() {
                 {item?.plannedSets && <span className="num text-sm text-fg-2">Plan {item.plannedSets}×{item.repsText ?? item.plannedReps}{targets && ` · ${targets}`}</span>}
               </div>
               {item?.note && <p className="mt-1 text-sm text-fg-2">{item.note}</p>}
+              <ExerciseNote exerciseId={exId} date={session.localDate} planId={session.planRef?.planId ?? null} withWeek className="mt-2" />
               <dl className="mt-2 space-y-1 text-xs text-fg-2">
                 {lastTime ? (
                   <div>

@@ -28,7 +28,7 @@ interface Preview {
 }
 
 export function JumpPage() {
-  const { jumpTests, athlete, today } = useAppData()
+  const { jumpTests, athlete, today, trainer } = useAppData()
   const { run, busy } = useAsyncAction()
   const fileRef = useRef<HTMLInputElement>(null)
   const [editing, setEditing] = useState<JumpTest | 'new' | null>(null)
@@ -84,7 +84,7 @@ export function JumpPage() {
       <PageHeader
         title="Sprungtests"
         subtitle="Squat Jump, Drop Jump und CMJ erfassen und vergleichen"
-        actions={
+        actions={trainer ? undefined :
           <>
             <input ref={fileRef} type="file" multiple accept=".pdf,application/pdf" className="hidden" aria-label="Sprungtest-PDF wählen" onChange={(e) => { void onFiles([...(e.target.files ?? [])]); e.target.value = '' }} />
             <Button onClick={() => fileRef.current?.click()} disabled={busy}><Upload size={16} /> {reading ? 'PDF wird gelesen …' : 'Bericht importieren (PDF)'}</Button>
@@ -94,7 +94,7 @@ export function JumpPage() {
       />
 
       {!sample || !cur || !cmp ? (
-        jumpTests.length === 0 && <Card><EmptyState icon={MoveVertical} title="Noch kein Sprungtest" text="Trage deine Versuche ein oder importiere den PDF-Bericht aus der Trainingswissenschaft." /></Card>
+        jumpTests.length === 0 && <Card><EmptyState icon={MoveVertical} title="Noch kein Sprungtest" text={trainer ? undefined : 'Trage deine Versuche ein oder importiere den PDF-Bericht aus der Trainingswissenschaft.'} /></Card>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-3">
@@ -143,13 +143,13 @@ export function JumpPage() {
 
       {days.length > 0 && (
         <Card>
-          <CardHeader title="Alle Tests" subtitle="Antippen zum Ansehen und Bearbeiten" />
+          <CardHeader title="Alle Tests" subtitle={trainer ? undefined : 'Antippen zum Ansehen und Bearbeiten'} />
           <ul>
             {days.map((t) => (
               <li key={t.id} className="border-b border-line last:border-0">
-                <button onClick={() => setEditing(t)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-2 sm:px-5">
+                <button disabled={trainer} onClick={() => setEditing(t)} className="flex w-full items-center gap-3 px-4 py-3 text-left enabled:hover:bg-surface-2 sm:px-5">
                   <TestSummary t={t} />
-                  <ChevronRight size={16} className="shrink-0 text-fg-3" aria-hidden />
+                  {!trainer && <ChevronRight size={16} className="shrink-0 text-fg-3" aria-hidden />}
                 </button>
               </li>
             ))}

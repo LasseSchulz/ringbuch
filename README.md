@@ -9,7 +9,7 @@ ausschließlich lokal (IndexedDB). Kein Konto nötig, keine Tracker. Ein freiwil
 **Stand:** Phase 1 (Stoßtraining, Live-Modus, Historie, Dashboard, Analysen-Basis, Backup/Export, Offline).
 Details: [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
-## Funktionen (Stand 0.3.1)
+## Funktionen (Stand 0.5.0)
 
 - Stoßtraining mit Live-Eingabe am Ring, Historie, Dashboard, Analysen
 - Trainingsplan als Wochenvorlage, „Heute laut Plan“, Import aus Trainer-PDF (Wochentabelle, wird nur lokal gelesen) oder Plandatei (`.json`)
@@ -19,6 +19,7 @@ Details: [PROJECT_STATUS.md](PROJECT_STATUS.md).
 - Technikeinheiten ohne Weiten (nur zählen) und Technikschwerpunkte für jede Einheit
 - Sprungtests (Squat Jump, Drop Jump, CMJ) von Hand oder aus dem PDF-Bericht, mit Verlauf und Bestleistungen
 - Spezielle Kraft aus einer Excel-Datei in die vorhandenen Wochenpläne übernehmen
+- Trainerzugang mit eigener Startseite, Wettkampfkalender, Notizen zu Wochen und Übungen, Auswertung je Trainingsblock
 - Backup/Restore, CSV-Export, offline, installierbar
 
 Hinweis Enode: Es gibt keine öffentliche Enode-API und keinen dokumentierten Export für

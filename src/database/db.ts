@@ -1,11 +1,14 @@
-import Dexie, { type EntityTable } from 'dexie'
+import Dexie, { type EntityTable, type Transaction } from 'dexie'
 import type {
-  AppSettings, AthleteProfile, Competition, Complaint, DailyCheckIn, Exercise, ImportBatch, ImportMapping, JumpTest,
+  AppSettings, AthleteProfile, CoachNote, Competition, Complaint, DailyCheckIn, Exercise, ImportBatch, ImportMapping, JumpTest,
   MediaReference, PerformanceGoal, PlannedSession, SavedAnalysis, Season, StrengthRepetition, StrengthSet,
   StrengthSession, TestDefinition, TestResult, Throw, TrainingBlock, TrainingPlan, TrainingSession,
 } from '@/types/entities'
 
-export const SCHEMA_VERSION = 4
+export const SCHEMA_VERSION = 5
+
+/** Tables a trainer may change. The server enforces the same list (supabase/setup.sql). */
+export const TRAINER_TABLES: readonly string[] = ['plans', 'competitions', 'coachNotes', 'exercises', 'settings']
 
 /** Last synced version of a record. `hash` null = deleted. Device-local, never part of a backup. */
 export interface SyncState {
@@ -20,6 +23,8 @@ export interface SyncMeta {
   owner: string
   epoch: string
   cursor: number
+  /** 'trainer': this device shows the data of another account. Missing = own data. */
+  role?: 'trainer'
 }
 
 /**
@@ -35,6 +40,7 @@ export class RingbuchDB extends Dexie {
   plans!: EntityTable<TrainingPlan, 'id'>
   strengthSessions!: EntityTable<StrengthSession, 'id'>
   jumpTests!: EntityTable<JumpTest, 'id'>
+  coachNotes!: EntityTable<CoachNote, 'id'>
   syncState!: EntityTable<SyncState, 'key'>
   syncMeta!: EntityTable<SyncMeta, 'id'>
   // Reserved for later phases (tables exist so no migration is needed to start using them).
@@ -92,12 +98,49 @@ export class RingbuchDB extends Dexie {
       syncState: 'key',
       syncMeta: 'id',
     })
+    // 0.5.0: notes of the trainer. Competitions get their UI, the table already existed.
+    this.version(5).stores({
+      coachNotes: 'id, athleteId, weekStart, planId',
+    })
+    this.installTrainerGuard()
   }
+
+  /** True while this database holds the data of an athlete on the device of the trainer. */
+  trainer = false
+
+  /** Training data is read-only for trainers, whatever the UI offers. Only the sync may write it. */
+  private installTrainerGuard() {
+    this.on('ready', async () => {
+      this.trainer = (await this.syncMeta.get('sync'))?.role === 'trainer'
+    })
+    const guard = (tx: Transaction) => {
+      if (this.trainer && !(tx as Transaction & { syncWrites?: boolean }).syncWrites) throw new Error('Als Trainer kannst du diese Daten nur ansehen.')
+    }
+    for (const t of this.tables) {
+      if (TRAINER_TABLES.includes(t.name) || t.name.startsWith('sync')) continue
+      t.hook('creating', (_k, _o, tx) => guard(tx))
+      t.hook('updating', (_m, _k, _o, tx) => guard(tx))
+      t.hook('deleting', (_k, _o, tx) => guard(tx))
+    }
+  }
+}
+
+/** Marks the running transaction as sync: it may write everything. */
+export function allowSyncWrites(tx: Transaction): void {
+  ;(tx as Transaction & { syncWrites?: boolean }).syncWrites = true
+}
+
+/** Empties the complete local database. The caller decides and asks, nothing else is touched. */
+export async function wipeLocal(db: RingbuchDB): Promise<void> {
+  await db.transaction('rw', db.tables, async (tx) => {
+    allowSyncWrites(tx)
+    for (const t of db.tables) await t.clear()
+  })
 }
 
 /** Tables included in backups, in restore order. */
 export const BACKUP_TABLES = [
-  'settings', 'athletes', 'seasons', 'sessions', 'throws', 'exercises', 'plans', 'strengthSessions', 'strengthSets', 'jumpTests',
+  'settings', 'athletes', 'seasons', 'sessions', 'throws', 'exercises', 'plans', 'strengthSessions', 'strengthSets', 'jumpTests', 'coachNotes',
   'trainingBlocks', 'strengthReps', 'testDefinitions', 'testResults',
   'checkIns', 'complaints', 'competitions', 'media', 'goals', 'plannedSessions',
   'importBatches', 'importMappings', 'savedAnalyses',

@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect } from 'react'
 import { AppDataProvider, useAppData } from '@/hooks/useAppData'
 import { useApplyTheme } from '@/hooks/useTheme'
 import { ToastProvider, useToast } from '@/components/ui/Toast'
+import { CompetitionsPage } from '@/features/competitions/CompetitionsPage'
 import { AppShell, MorePage } from '@/components/layout/AppShell'
 import { Dashboard } from '@/features/dashboard/Dashboard'
 import { StartSession } from '@/features/throwing/StartSession'
@@ -23,6 +24,7 @@ const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then(
 const StrengthPage = lazy(() => import('@/features/strength/StrengthPage').then((m) => ({ default: m.StrengthPage })))
 const StrengthDetail = lazy(() => import('@/features/strength/StrengthDetail').then((m) => ({ default: m.StrengthDetail })))
 const JumpPage = lazy(() => import('@/features/jumps/JumpPage').then((m) => ({ default: m.JumpPage })))
+const BlocksPage = lazy(() => import('@/features/blocks/BlocksPage').then((m) => ({ default: m.BlocksPage })))
 const PlanList = lazy(() => import('@/features/plan/PlanList').then((m) => ({ default: m.PlanList })))
 const PlanEditor = lazy(() => import('@/features/plan/PlanEditor').then((m) => ({ default: m.PlanEditor })))
 
@@ -36,7 +38,7 @@ function UpdatePrompt() {
 }
 
 function Routed() {
-  const { settings } = useAppData()
+  const { settings, trainer } = useAppData()
   useApplyTheme(settings.theme)
   if (!settings.onboardingDone) {
     return (
@@ -48,18 +50,20 @@ function Routed() {
   return (
     <Suspense fallback={<div className="p-6 text-sm text-fg-2" role="status">Wird geladen …</div>}>
     <Routes>
-      <Route path="/live/:id" element={<LiveMode />} />
-      <Route path="/kraft/live/:id" element={<StrengthLive />} />
+      {!trainer && <Route path="/live/:id" element={<LiveMode />} />}
+      {!trainer && <Route path="/kraft/live/:id" element={<StrengthLive />} />}
       <Route element={<AppShell />}>
         <Route index element={<Dashboard />} />
         <Route path="training" element={<SessionList />} />
         <Route path="training/vergleich" element={<CompareSessions />} />
         <Route path="training/:id" element={<SessionDetail />} />
-        <Route path="eintragen" element={<StartSession />} />
+        {!trainer && <Route path="eintragen" element={<StartSession />} />}
         <Route path="kraft" element={<StrengthPage />} />
         <Route path="kraft/:id" element={<StrengthDetail />} />
         <Route path="plan" element={<PlanList />} />
         <Route path="plan/:id" element={<PlanEditor />} />
+        <Route path="bloecke" element={<BlocksPage />} />
+        <Route path="wettkaempfe" element={<CompetitionsPage />} />
         <Route path="sprungtests" element={<JumpPage />} />
         <Route path="analysen" element={<AnalyticsPage />} />
         <Route path="daten" element={<DataPage />} />

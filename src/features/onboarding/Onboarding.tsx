@@ -14,7 +14,7 @@ import { fmtKg } from '@/utils/units'
 import { requestPersistentStorage } from '@/services/backup'
 import { SignInForm } from '@/features/sync/SignInForm'
 import { useSync } from '@/features/sync/useSync'
-import { syncAvailable } from '@/services/sync/manager'
+import { syncAvailable, takeNotice } from '@/services/sync/manager'
 
 function defaultSeason(today: string) {
   const y = Number(today.slice(0, 4))
@@ -30,6 +30,7 @@ export function Onboarding() {
   const { run, busy } = useAsyncAction()
   const [step, setStep] = useState(0)
   const sync = useSync()
+  const [notice] = useState(takeNotice)
   const [signInOpen, setSignInOpen] = useState(false)
   const [name, setName] = useState('')
   const ds = defaultSeason(today)
@@ -62,17 +63,21 @@ export function Onboarding() {
       title: 'Willkommen bei RINGBUCH',
       body: (
         <div className="space-y-4 text-sm text-fg-2">
+          {notice && <p role="status" className="rounded-xl border border-warning/40 bg-warning-soft px-3 py-2 text-fg">{notice}</p>}
           <p>Dein Trainings- und Analysesystem fürs Kugelstoßen. Alle Daten bleiben auf diesem Gerät, auch offline und ohne Konto.</p>
           <p>Die Einrichtung dauert unter einer Minute.</p>
           <Field label="Dein Name">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} placeholder="Vor- und Nachname" autoFocus />}</Field>
           {syncAvailable() && (
             <div className="space-y-3 border-t border-line pt-4">
               {sync.signedIn ? (
-                <p role="status">{sync.problem ? 'Aktualisiere zuerst die App auf diesem Gerät.' : sync.error ?? (sync.busy ? 'Deine Daten werden geladen …' : 'Angemeldet. In der Cloud liegen noch keine Daten: Öffne RINGBUCH zuerst auf dem Gerät mit deinen Daten und melde dich dort unter „Daten“ an.')}</p>
+                <p role="status">{sync.problem ? 'Aktualisiere zuerst die App auf diesem Gerät.' : sync.error ?? (sync.busy ? 'Deine Daten werden geladen …' : 'Angemeldet. In der Cloud liegen noch keine Daten: Öffne RINGBUCH zuerst auf dem Gerät mit deinen Daten und melde dich dort unter „Daten“ an. Trainer: Dein Athlet muss dich zuerst unter „Daten“ freischalten.')}</p>
               ) : signInOpen ? (
                 <SignInForm />
               ) : (
                 <Button onClick={() => setSignInOpen(true)}>Ich nutze RINGBUCH schon auf einem anderen Gerät</Button>
+              )}
+              {!sync.signedIn && !signInOpen && (
+                <Button onClick={() => setSignInOpen(true)}>Ich bin Trainer</Button>
               )}
             </div>
           )}

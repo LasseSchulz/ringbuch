@@ -1,11 +1,12 @@
 import { useState } from 'react'
+import { Field, Input } from '@/components/ui/Form'
 import { AlertTriangle, CheckCircle2, CloudOff, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Dialog } from '@/components/ui/Dialog'
 import { useAppData } from '@/hooks/useAppData'
 import { useAsyncAction } from '@/hooks/useAsyncAction'
-import { deleteCloudCopy, signOut, syncAvailable, syncNow, takeOverCloud, uploadAgain } from '@/services/sync/manager'
+import { changePassword, deleteCloudCopy, signOut, syncAvailable, syncNow, takeOverCloud, uploadAgain } from '@/services/sync/manager'
 import type { SyncProblem } from '@/services/sync/engine'
 import { fmtDateTime } from '@/utils/dates'
 import { SignInForm } from './SignInForm'
@@ -20,16 +21,17 @@ const PROBLEM: Record<SyncProblem, string> = {
 type Confirm = 'takeover' | 'delete'
 
 export function SyncCard() {
-  const { settings } = useAppData()
+  const { settings, trainer } = useAppData()
   const sync = useSync()
   const { run, busy } = useAsyncAction()
   const [confirm, setConfirm] = useState<Confirm | null>(null)
+  const [pw, setPw] = useState<string | null>(null)
   if (!syncAvailable()) return null
   const working = busy || sync.busy
 
   return (
     <Card>
-      <CardHeader title="Geräteabgleich" subtitle="Dieselben Daten auf iPhone und MacBook. Offline geht alles weiter." />
+      <CardHeader title={trainer ? 'Trainerkonto' : 'Geräteabgleich'} subtitle={trainer ? 'Neue Trainingsdaten kommen automatisch. Offline siehst du den letzten Stand.' : 'Dieselben Daten auf iPhone und MacBook. Offline geht alles weiter.'} />
       <CardBody className="space-y-3 text-sm">
         {!sync.signedIn ? (
           <SignInForm />
@@ -44,15 +46,26 @@ export function SyncCard() {
             {sync.email && <p className="break-all text-fg-3">Angemeldet als {sync.email}</p>}
             <div className="flex flex-wrap gap-2">
               {!sync.problem && <Button disabled={working} onClick={() => run(syncNow)}><RefreshCw size={16} /> Jetzt abgleichen</Button>}
-              {sync.problem === 'other-profile' && <Button disabled={working} onClick={() => setConfirm('takeover')}>Daten aus der Cloud übernehmen …</Button>}
-              {sync.problem === 'wiped' && <Button disabled={working} onClick={() => run(uploadAgain)}>Von diesem Gerät neu hochladen</Button>}
+              {(sync.problem === 'other-profile' || (trainer && sync.problem === 'wiped')) && <Button disabled={working} onClick={() => setConfirm('takeover')}>Daten aus der Cloud übernehmen …</Button>}
+              {!trainer && sync.problem === 'wiped' && <Button disabled={working} onClick={() => run(uploadAgain)}>Von diesem Gerät neu hochladen</Button>}
               {sync.problem === 'app-outdated' && <Button onClick={() => location.reload()}>App neu laden</Button>}
-              <Button disabled={busy} onClick={() => run(signOut, 'Abgemeldet. Deine Daten bleiben auf diesem Gerät.')}>Abmelden</Button>
-              {!sync.problem && <Button variant="danger-outline" disabled={working} onClick={() => setConfirm('delete')}>Cloud-Kopie löschen …</Button>}
+              <Button disabled={busy} onClick={() => run(signOut, trainer ? undefined : 'Abgemeldet. Deine Daten bleiben auf diesem Gerät.')}>Abmelden</Button>
+              <Button disabled={busy} onClick={() => setPw('')}>Passwort ändern</Button>
+              {!sync.problem && !trainer && <Button variant="danger-outline" disabled={working} onClick={() => setConfirm('delete')}>Cloud-Kopie löschen …</Button>}
             </div>
+            {trainer && <p className="text-xs text-fg-3">Beim Abmelden werden die Daten des Athleten von diesem Gerät entfernt.</p>}
           </>
         )}
       </CardBody>
+      <Dialog
+        open={pw !== null}
+        onClose={() => setPw(null)}
+        size="sm"
+        title="Passwort ändern"
+        footer={<><Button onClick={() => setPw(null)}>Abbrechen</Button><Button variant="primary" disabled={busy || (pw ?? '').length < 8} onClick={() => run(async () => { await changePassword(pw ?? ''); setPw(null) }, 'Passwort geändert')}>Speichern</Button></>}
+      >
+        <Field label="Neues Passwort" hint="Mindestens 8 Zeichen">{(id) => <Input id={id} type="password" autoComplete="new-password" value={pw ?? ''} onChange={(e) => setPw(e.target.value)} />}</Field>
+      </Dialog>
       <Dialog
         open={confirm !== null}
         onClose={() => setConfirm(null)}

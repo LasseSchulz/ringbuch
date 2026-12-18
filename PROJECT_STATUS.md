@@ -1,6 +1,6 @@
 # PROJECT_STATUS
 
-_Stand: 18.12.2026 · Version 0.4.1 · Schema v4_
+_Stand: 18.12.2026 · Version 0.5.0 · Schema v5_
 
 ## Deployment
 
@@ -18,8 +18,18 @@ Enode-CSV-Import (blockiert: Enode bietet Einzelsportlern keinen dokumentierten 
 - Getestet gegen lokales Postgres (PGlite) mit dem echten `supabase/setup.sql` und mit zwei simulierten Geräten.
 - Supabase-Projekt des Athleten (kostenlos, Region Irland `eu-west-1`, EU). Geprüft am 18.12.2026: Tabellen und Funktionen
   vorhanden, ohne Anmeldung alles gesperrt, Registrierung abgeschaltet.
-- Offen: Anmeldung und Abgleich mit dem echten Konto auf iPhone und MacBook (macht der Athlet).
-- Danach: Trainerzugang (nur lesen, per Einladung, widerrufbar).
+- Abgleich mit dem echten Konto auf iPhone und MacBook vom Athleten bestätigt (18.12.2026).
+
+## Trainerzugang, Wettkämpfe, Notizen, Blöcke (v0.5.0)
+
+- **Trainerkonto:** eigene Startseite (Tagesbericht mit jedem Satz, Wochenüberblick, Stoßleistung), alle Auswertungen,
+  Plan-Import, Wettkämpfe, Notizen. Trainingsdaten nur lesbar: in der Oberfläche, in der lokalen Datenbank
+  (`installTrainerGuard`) und auf dem Server (`sync_push`). Athlet schaltet per E-Mail frei und beendet den Zugang.
+- **Wettkämpfe** (`/wettkaempfe`), **Trainingsblöcke** (`/bloecke`), **Notizen** je Woche/Übung auf der Planseite,
+  sichtbar im Tagesplan und beim Krafttraining.
+- Tests (18.12.2026): Typecheck, Lint ohne Fehler, Vitest 161/161, Build, Playwright 63 bestanden / 2 übersprungen.
+  Trainerablauf mit zwei Browsern gegen das echte SQL in PGlite, Upgrade des alten SQL ohne Datenverlust.
+- **Offen:** Der Athlet muss `supabase/setup.sql` einmal neu ausführen. Trainerzugang mit dem echten Projekt ungetestet.
 
 ## Fertig und getestet (Phase 2a)
 

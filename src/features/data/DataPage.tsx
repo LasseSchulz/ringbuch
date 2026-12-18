@@ -15,14 +15,15 @@ import { BACKUP_TABLES, getDb, setDataMode } from '@/database/db'
 import { downloadText } from '@/utils/csv'
 import { fmtDateTime } from '@/utils/dates'
 import { fmtNum } from '@/utils/units'
+import { TrainerCard } from '@/features/sync/TrainerCard'
 import { SyncCard } from '@/features/sync/SyncCard'
 import { useSync } from '@/features/sync/useSync'
 import { signOut } from '@/services/sync/manager'
 
-const TABLE_LABEL: Record<string, string> = { settings: 'Einstellungen', athletes: 'Profile', seasons: 'Saisons', sessions: 'Einheiten', throws: 'Stöße' }
+const TABLE_LABEL: Record<string, string> = { settings: 'Einstellungen', athletes: 'Profile', seasons: 'Saisons', sessions: 'Einheiten', throws: 'Stöße', plans: 'Trainingspläne', exercises: 'Übungen', strengthSessions: 'Krafteinheiten', strengthSets: 'Kraftsätze', jumpTests: 'Sprungtests', competitions: 'Wettkämpfe', coachNotes: 'Notizen' }
 
 export function DataPage() {
-  const { settings, sessions, throws, mode, today } = useAppData()
+  const { settings, sessions, throws, mode, today, trainer } = useAppData()
   const { run, busy } = useAsyncAction()
   const sync = useSync()
   const [persisted, setPersisted] = useState<boolean | null>(null)
@@ -66,11 +67,12 @@ export function DataPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
-      <PageHeader title="Datenverwaltung" subtitle={sync.signedIn ? 'Deine Trainingsdaten gehören dir. Sie liegen auf deinen Geräten und in deinem Supabase-Projekt.' : 'Deine Trainingsdaten gehören dir. Sie liegen ausschließlich lokal in diesem Browser – es wird nichts übertragen.'} />
+      <PageHeader title={trainer ? 'Konto und Export' : 'Datenverwaltung'} subtitle={trainer ? 'Du siehst die Daten deines Athleten. Sie liegen auf diesem Gerät und in seinem Supabase-Projekt.' : sync.signedIn ? 'Deine Trainingsdaten gehören dir. Sie liegen auf deinen Geräten und in deinem Supabase-Projekt.' : 'Deine Trainingsdaten gehören dir. Sie liegen ausschließlich lokal in diesem Browser – es wird nichts übertragen.'} />
 
       <SyncCard />
+      <TrainerCard />
 
-      <Card className="border-warning/40">
+      {!trainer && <><Card className="border-warning/40">
         <CardBody className="flex gap-3 pt-4">
           <AlertTriangle size={20} className="mt-0.5 shrink-0 text-warning" />
           <div className="text-sm text-fg-2">
@@ -114,6 +116,8 @@ export function DataPage() {
         </Card>
       </div>
 
+      </>}
+
       <Card>
         <CardHeader title="CSV-Export" subtitle="Für Excel, Numbers oder Google Sheets (Semikolon, Dezimalkomma, UTF-8)" />
         <CardBody className="space-y-3">
@@ -135,7 +139,7 @@ export function DataPage() {
         </CardBody>
       </Card>
 
-      <Card>
+      {!trainer && <><Card>
         <CardHeader title="Demo-Modus" subtitle="Synthetische Beispieldaten in einer separaten Datenbank" />
         <CardBody className="flex flex-wrap items-center gap-3 text-sm">
           <FlaskConical size={18} className="text-fg-2" />
@@ -149,7 +153,7 @@ export function DataPage() {
         <CardBody>
           <Button variant="danger-outline" onClick={() => setWipeOpen(true)}><Trash2 size={16} /> Daten löschen …</Button>
         </CardBody>
-      </Card>
+      </Card></>}
 
       <Dialog
         open={analysis !== null}

@@ -27,7 +27,7 @@ interface Filters {
 const EMPTY: Filters = { q: '', type: '', weight: '', technique: '', env: '', from: '', to: '' }
 
 export function SessionList() {
-  const { sessions, throws, settings, today } = useAppData()
+  const { sessions, throws, settings, today, trainer } = useAppData()
   const navigate = useNavigate()
   const [view, setView] = useState<'list' | 'calendar'>(() => (localStorage.getItem('ringbuch.historyView') as 'list') ?? 'list')
   const [f, setF] = useState<Filters>(EMPTY)
@@ -75,11 +75,11 @@ export function SessionList() {
         actions={
           <>
             <Segmented ariaLabel="Ansicht" options={[{ value: 'list', label: <span className="flex items-center gap-1.5"><List size={14} /> Liste</span> }, { value: 'calendar', label: <span className="flex items-center gap-1.5"><CalendarDays size={14} /> Kalender</span> }]} value={view} onChange={setView2} />
-            <Link to="/eintragen">
+            {!trainer && <Link to="/eintragen">
               <Button variant="primary" tabIndex={-1}>
                 <Plus size={16} /> Neue Einheit
               </Button>
-            </Link>
+            </Link>}
           </>
         }
       />
@@ -145,7 +145,7 @@ export function SessionList() {
 
       {sessions.length === 0 ? (
         <Card>
-          <EmptyState icon={Target} title="Noch keine Einheiten" text="Starte deine erste Einheit – im Live-Modus trägst du jeden Stoß in Sekunden ein." action={<Link to="/eintragen"><Button variant="primary" tabIndex={-1}><Plus size={16} /> Erste Einheit starten</Button></Link>} />
+          <EmptyState icon={Target} title="Noch keine Einheiten" text={trainer ? undefined : 'Starte deine erste Einheit – im Live-Modus trägst du jeden Stoß in Sekunden ein.'} action={trainer ? undefined : <Link to="/eintragen"><Button variant="primary" tabIndex={-1}><Plus size={16} /> Erste Einheit starten</Button></Link>} />
         </Card>
       ) : view === 'list' ? (
         filtered.length === 0 ? (
@@ -183,7 +183,7 @@ function SessionGroups({ sessions, throwsBySession, selecting, selected, onToggl
 }
 
 export function SessionRow({ s, throws, selecting, selected, onToggle }: { s: TrainingSession; throws: Throw[]; selecting?: boolean; selected?: boolean; onToggle?: () => void }) {
-  const { settings } = useAppData()
+  const { settings, trainer } = useAppData()
   const weights = [...new Set(throws.map((t) => t.shotWeightG))].sort((a, b) => a - b)
   const main = weights.includes(settings.competitionShotWeightG) ? settings.competitionShotWeightG : weights[0]
   const mainSum = summarize(throws.filter((t) => t.shotWeightG === main))
@@ -233,7 +233,7 @@ export function SessionRow({ s, throws, selecting, selected, onToggle }: { s: Tr
           {content}
         </button>
       ) : (
-        <Link to={s.status === 'active' ? `/live/${s.id}` : `/training/${s.id}`} className={cls}>
+        <Link to={s.status === 'active' && !trainer ? `/live/${s.id}` : `/training/${s.id}`} className={cls}>
           {content}
         </Link>
       )}

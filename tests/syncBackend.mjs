@@ -7,20 +7,20 @@ import { fileURLToPath } from 'node:url'
 
 export const SQL = readFileSync(new URL('../supabase/setup.sql', import.meta.url), 'utf8')
 
-export async function createBackend() {
+export async function createBackend(sql = SQL) {
   const pg = await PGlite.create()
   // The parts of a Supabase project that setup.sql builds on, including its generous default grants.
   await pg.exec(`
     create role anon; create role authenticated; create schema auth;
-    create table auth.users (id uuid primary key);
+    create table auth.users (id uuid primary key, email text);
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
     grant usage on schema public, auth to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;
     alter default privileges in schema public grant all on sequences to anon, authenticated;
     alter default privileges in schema public grant execute on functions to anon, authenticated;
   `)
-  await pg.exec(SQL)
-  await pg.exec(SQL) // must be repeatable
+  await pg.exec(sql)
+  await pg.exec(sql) // must be repeatable
   /** Runs a query like PostgREST does: as the role of the request. uid null = not signed in. */
   const as = (uid, sql, params = []) =>
     pg.transaction(async (tx) => {
@@ -28,10 +28,10 @@ export async function createBackend() {
       await tx.exec(`set local role ${uid ? 'authenticated' : 'anon'}`)
       return (await tx.query(sql, params)).rows
     })
-  const addUser = (id) => pg.query('insert into auth.users values ($1) on conflict do nothing', [id])
-  const transport = (uid) => ({
-    pull: async (after) => (await as(uid, 'select public.sync_pull($1) r', [after]))[0].r,
-    push: async (epoch, items) => (await as(uid, 'select public.sync_push($1, $2::jsonb) r', [epoch, JSON.stringify(items)]))[0].r,
+  const addUser = (id, email = null) => pg.query('insert into auth.users values ($1, $2) on conflict do nothing', [id, email])
+  const transport = (uid, owner = null) => ({
+    pull: async (after) => (await as(uid, 'select public.sync_pull($1, $2) r', [after, owner]))[0].r,
+    push: async (epoch, items) => (await as(uid, 'select public.sync_push($1, $2::jsonb, $3) r', [epoch, JSON.stringify(items), owner]))[0].r,
   })
   return { pg, as, addUser, transport }
 }
@@ -52,7 +52,7 @@ async function serve(port) {
       if (body.password !== 'test-passwort') return send(400, { code: 'invalid_credentials', error_code: 'invalid_credentials', msg: 'Invalid login credentials' })
       if (!users.has(body.email)) {
         users.set(body.email, crypto.randomUUID())
-        await be.addUser(users.get(body.email))
+        await be.addUser(users.get(body.email), body.email)
       }
       const id = users.get(body.email)
       return send(200, { access_token: id, refresh_token: 'r', token_type: 'bearer', expires_in: 36000, user: { id, email: body.email, aud: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '' } })
@@ -60,9 +60,18 @@ async function serve(port) {
     if (path === '/auth/v1/logout') return send(204)
     const uid = req.headers.authorization?.replace('Bearer ', '') || null
     try {
-      const t = be.transport(uid)
+      const t = be.transport(uid, body.p_owner ?? null)
       if (path.endsWith('/sync_pull')) return send(200, await t.pull(body.p_after))
       if (path.endsWith('/sync_push')) return send(200, await t.push(body.p_epoch, body.p_items))
+      if (path.endsWith('/sync_context')) return send(200, (await be.as(uid, 'select public.sync_context() r'))[0].r)
+      if (path.endsWith('/sync_add_trainer')) {
+        await be.as(uid, 'select public.sync_add_trainer($1)', [body.p_email])
+        return send(204)
+      }
+      if (path.endsWith('/sync_remove_trainer')) {
+        await be.as(uid, 'select public.sync_remove_trainer($1)', [body.p_member])
+        return send(204)
+      }
       if (path.endsWith('/sync_wipe')) {
         await be.as(uid, 'select public.sync_wipe()')
         return send(204)

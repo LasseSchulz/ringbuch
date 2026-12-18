@@ -1,7 +1,7 @@
 /** Login, scheduling and status of the device sync. Does nothing until the athlete signs in. */
 import Dexie from 'dexie'
 import type { GoTrueClient } from '@supabase/auth-js'
-import { getDataMode, getDb } from '@/database/db'
+import { getDataMode, getDb, wipeLocal } from '@/database/db'
 import { SYNC_CONFIGURED, SYNC_KEY, SYNC_URL } from './config'
 import { resetSyncState, syncOnce, SyncError, type SyncProblem, type SyncTransport } from './engine'
 
@@ -14,6 +14,21 @@ export interface SyncStatus {
   error: string | null
   /** Needs a decision by the athlete; automatic sync is paused. */
   problem: SyncProblem | null
+  /** This account is the trainer of an athlete. */
+  trainer: boolean
+  /** Accounts that may see the own data. null = unknown, or the server setup is too old for trainers. */
+  trainers: TrainerAccess[] | null
+  serverOutdated: boolean
+}
+
+export interface TrainerAccess {
+  id: string
+  email: string
+}
+
+interface Context {
+  athlete: string | null
+  trainers: TrainerAccess[]
 }
 
 const SESSION_KEY = 'ringbuch.auth'
@@ -25,7 +40,7 @@ const POLL_MS = 60_000
 /** Available in the real database only, never for demo data. */
 export const syncAvailable = () => SYNC_CONFIGURED && getDataMode() === 'real'
 
-let status: SyncStatus = { signedIn: false, email: null, busy: false, lastSyncAt: null, error: null, problem: null }
+let status: SyncStatus = { signedIn: false, email: null, busy: false, lastSyncAt: null, error: null, problem: null, trainer: false, trainers: null, serverOutdated: false }
 const listeners = new Set<() => void>()
 function set(patch: Partial<SyncStatus>) {
   status = { ...status, ...patch }
@@ -45,7 +60,24 @@ function auth(): Promise<GoTrueClient> {
   return client
 }
 
-class HttpError extends Error {}
+class HttpError extends Error {
+  /** Error text of the database, if any. */
+  detail: string
+  missing: boolean
+  constructor(message: string, detail = '', missing = false) {
+    super(message)
+    this.detail = detail
+    this.missing = missing
+  }
+}
+
+const NOTICE_KEY = 'ringbuch.notice'
+/** One-time message that survives the reload after the local data was removed. */
+export function takeNotice(): string | null {
+  const n = sessionStorage.getItem(NOTICE_KEY)
+  sessionStorage.removeItem(NOTICE_KEY)
+  return n
+}
 
 async function rpc<T>(fn: string, args: object): Promise<T> {
   const { data } = await (await auth()).getSession()
@@ -57,16 +89,26 @@ async function rpc<T>(fn: string, args: object): Promise<T> {
     signal: AbortSignal.timeout(30_000),
   })
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { message?: string } | null
+    const body = (await res.json().catch(() => null)) as { message?: string; code?: string } | null
     if (body?.message === 'epoch changed') throw new SyncError('wiped')
-    throw new HttpError(res.status === 401 ? 'Anmeldung abgelaufen. Bitte melde dich neu an.' : `Der Server hat den Abgleich abgelehnt (Fehler ${res.status}).`)
+    throw new HttpError(res.status === 401 ? 'Anmeldung abgelaufen. Bitte melde dich neu an.' : `Der Server hat den Abgleich abgelehnt (Fehler ${res.status}).`, body?.message ?? '', body?.code === 'PGRST202')
   }
   return (res.status === 204 ? undefined : await res.json()) as T
 }
 
-const transport: SyncTransport = {
-  pull: (after) => rpc('sync_pull', { p_after: after }),
-  push: (epoch, items) => rpc('sync_push', { p_epoch: epoch, p_items: items }),
+/** `owner` only for trainers. Without it the calls also work with an older server setup. */
+const transport = (owner?: string): SyncTransport => ({
+  pull: (after) => rpc('sync_pull', { p_after: after, ...(owner && { p_owner: owner }) }),
+  push: (epoch, items) => rpc('sync_push', { p_epoch: epoch, p_items: items, ...(owner && { p_owner: owner }) }),
+})
+
+async function loadContext(): Promise<Context | null> {
+  try {
+    return await rpc<Context>('sync_context', {})
+  } catch (e) {
+    if (e instanceof HttpError && e.missing) return null
+    throw e
+  }
 }
 
 /** Only one tab syncs at a time. */
@@ -85,8 +127,15 @@ async function run(replaceLocal: boolean): Promise<void> {
       else set({ error: OFFLINE })
       return
     }
-    const owner = data.session.user.id
-    await exclusive(() => syncOnce(getDb(), transport, owner, { replaceLocal }))
+    const ctx = await loadContext()
+    const athlete = ctx?.athlete ?? null
+    const db = getDb()
+    if (!athlete && (await db.syncMeta.get('sync'))?.role === 'trainer') return await endTrainerAccess('Der Athlet hat deinen Trainerzugang beendet. Die Daten wurden von diesem Gerät entfernt.')
+    const wasTrainer = db.trainer
+    set({ trainer: athlete !== null, trainers: ctx?.trainers ?? null, serverOutdated: ctx === null })
+    const owner = athlete ?? data.session.user.id
+    await exclusive(() => syncOnce(db, transport(athlete ?? undefined), owner, { replaceLocal, trainer: athlete !== null }))
+    if (db.trainer !== wasTrainer) listeners.forEach((l) => l())
     const at = new Date().toISOString()
     localStorage.setItem(LAST_KEY, at)
     set({ lastSyncAt: at, error: null, problem: null })
@@ -152,6 +201,19 @@ async function stopRunning() {
   await running?.catch(() => undefined)
 }
 
+/** Removes the copy of the athlete's data from the device of the trainer and signs out. */
+async function endTrainerAccess(notice: string | null): Promise<void> {
+  clearTimeout(timer)
+  again = false
+  await wipeLocal(getDb())
+  await (await auth()).signOut({ scope: 'local' }).catch(() => undefined)
+  localStorage.removeItem(SESSION_KEY)
+  localStorage.removeItem(LAST_KEY)
+  localStorage.removeItem('ringbuch.season')
+  if (notice) sessionStorage.setItem(NOTICE_KEY, notice)
+  location.reload()
+}
+
 export async function signIn(email: string, password: string): Promise<void> {
   const { data, error } = await (await auth()).signInWithPassword({ email: email.trim(), password })
   if (error) {
@@ -166,10 +228,15 @@ export async function signIn(email: string, password: string): Promise<void> {
 /** Ends the sync on this device. Data stays here and in the cloud. */
 export async function signOut(): Promise<void> {
   await stopRunning()
+  if (getDb().trainer) {
+    // send the last notes, then leave nothing of the athlete on this device
+    if (!status.problem) await run(false)
+    return endTrainerAccess(status.error ? 'Abgemeldet. Deine letzten Änderungen konnten nicht mehr übertragen werden.' : null)
+  }
   await (await auth()).signOut({ scope: 'local' }).catch(() => undefined)
   localStorage.removeItem(SESSION_KEY)
   localStorage.removeItem(LAST_KEY)
-  set({ signedIn: false, email: null, problem: null, error: null, lastSyncAt: null })
+  set({ signedIn: false, email: null, problem: null, error: null, lastSyncAt: null, trainer: false, trainers: null })
 }
 
 /** Discards the data on this device and takes over the cloud copy. */
@@ -193,4 +260,32 @@ export async function deleteCloudCopy(): Promise<void> {
   await rpc('sync_wipe', {})
   await resetSyncState(getDb())
   await signOut()
+}
+
+const TRAINER_ERRORS: Record<string, string> = {
+  'unknown account': 'Zu dieser E-Mail gibt es noch kein Konto. Lege es zuerst in Supabase unter Authentication → Users an.',
+  'own account': 'Das ist deine eigene E-Mail.',
+  'has own data': 'Dieses Konto hat schon eigene Trainingsdaten und kann deshalb kein Trainer sein.',
+}
+
+export async function addTrainer(email: string): Promise<void> {
+  try {
+    await rpc('sync_add_trainer', { p_email: email })
+  } catch (e) {
+    throw e instanceof HttpError && TRAINER_ERRORS[e.detail] ? new Error(TRAINER_ERRORS[e.detail]) : e
+  }
+  await syncNow()
+}
+
+export async function removeTrainer(id: string): Promise<void> {
+  await rpc('sync_remove_trainer', { p_member: id })
+  await syncNow()
+}
+
+export async function changePassword(password: string): Promise<void> {
+  const { error } = await (await auth()).updateUser({ password })
+  if (!error) return
+  if (error.code === 'same_password') throw new Error('Das ist schon dein aktuelles Passwort.')
+  if (error.code === 'weak_password') throw new Error('Das Passwort ist zu schwach. Nimm ein längeres.')
+  throw new Error(error.status ? `Passwort konnte nicht geändert werden (Fehler ${error.status}).` : 'Keine Verbindung zum Server.')
 }

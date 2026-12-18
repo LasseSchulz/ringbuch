@@ -4,6 +4,8 @@ import { AlertTriangle, CalendarClock, HardDriveDownload, History, LineChart as 
 import { Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from 'recharts'
 import { useAppData } from '@/hooks/useAppData'
 import { TodayPlan } from '@/features/plan/TodayPlan'
+import { NextCompetition } from '@/features/competitions/CompetitionsPage'
+import { TrainerHome } from '@/features/coach/TrainerHome'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Input, Select } from '@/components/ui/Form'
@@ -19,7 +21,7 @@ import { cn } from '@/utils/cn'
 const PRESETS: RangePreset[] = ['7d', '30d', '90d', '6m', 'season', '1y', 'all', 'custom']
 
 export function Dashboard() {
-  const { settings, throws, sessions, season, today, activeSession, athlete, strengthSessions, activeStrengthSession } = useAppData()
+  const { settings, throws, sessions, season, today, activeSession, athlete, strengthSessions, activeStrengthSession, trainer } = useAppData()
   // Load (sRPE) counts throwing and weight-room sessions.
   const allSessions = useMemo(() => [...sessions, ...strengthSessions], [sessions, strengthSessions])
   const [preset, setPreset] = useState<RangePreset>(() => (localStorage.getItem('ringbuch.dashRange') as RangePreset) || '90d')
@@ -68,6 +70,7 @@ export function Dashboard() {
 
   return (
     <div className="space-y-5">
+      {trainer ? <><TrainerHome /><h2 className="pt-2 text-base font-semibold">Stoßleistung</h2></> : <>
       {/* header */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -97,17 +100,19 @@ export function Dashboard() {
           <span className="flex-1"><span className="font-semibold">Laufende Krafteinheit</span> seit {fmtDateShort(activeStrengthSession.localDate)} – antippen zum Fortsetzen</span>
         </Link>
       )}
+      <NextCompetition />
       <TodayPlan />
       {backupDue && (
         <Link to="/daten" className="flex items-center gap-3 rounded-2xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm">
           <HardDriveDownload size={18} className="text-warning" />
-          <span className="flex-1">{lastBackup === null ? 'Du hast noch kein Backup erstellt.' : `Letztes Backup vor ${lastBackup} Tagen.`} Deine Daten liegen nur auf diesem Gerät – jetzt sichern.</span>
+          <span className="flex-1">{lastBackup === null ? 'Du hast noch kein Backup erstellt.' : `Letztes Backup vor ${lastBackup} Tagen.`} Jetzt sichern.</span>
         </Link>
       )}
+      </>}
 
       {throws.length === 0 ? (
         <Card>
-          <EmptyState icon={Target} title="Noch keine Stöße erfasst" text="Sobald du deine erste Einheit einträgst, erscheinen hier Bestleistungen, Verläufe und Trends." action={<Link to="/eintragen"><Button variant="primary" tabIndex={-1}><Plus size={16} /> Erste Einheit starten</Button></Link>} />
+          <EmptyState icon={Target} title="Noch keine Stöße erfasst" text={trainer ? 'Hier erscheinen Bestleistungen, Verläufe und Trends.' : 'Sobald du deine erste Einheit einträgst, erscheinen hier Bestleistungen, Verläufe und Trends.'} action={trainer ? undefined : <Link to="/eintragen"><Button variant="primary" tabIndex={-1}><Plus size={16} /> Erste Einheit starten</Button></Link>} />
         </Card>
       ) : (
         <>
@@ -149,6 +154,7 @@ export function Dashboard() {
               sub={latest ? `${fmtDate(latest.point.localDate)}${latest.point.top3 === null ? ' · Bester (n<3)' : ''} · ${techLabel(settings, latest.technique)}` : 'Keine Daten'}
               footer={latest?.cmp ? <span className="text-fg-2">vs. vorher <Delta value={latest.cmp.delta} format={fmtDeltaCm} /></span> : <span className="text-fg-3">Kein Vergleich verfügbar</span>}
             />
+            {!trainer && <>
             <KpiCard label="Stöße diese Woche" value={thisWeekThrows} sub={`Vorwoche: ${lastWeekThrows}`} />
             <KpiCard
               label="Belastung diese Woche"
@@ -157,6 +163,7 @@ export function Dashboard() {
               sub={`Vorwoche: ${loadWeeks[0].load !== null ? fmtNum(loadWeeks[0].load) : '–'}`}
               footer={loadWeeks[1].missing > 0 ? <span className="flex items-center gap-1 text-warning"><AlertTriangle size={12} /> {loadWeeks[1].missing} Einheit(en) ohne RPE/Dauer</span> : undefined}
             />
+            </>}
           </div>
 
           <ProgressChart series={series} weight={weight} techniqueLabel={technique ? techLabel(settings, technique) : 'alle Techniken'} validity={validityRate(focus)} competitionIds={new Set(sessions.filter((s) => s.type === 'competition').map((s) => s.id))} />

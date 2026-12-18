@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { RingbuchDB, setDbForTesting, SCHEMA_VERSION } from '@/database/db'
 import { createAthlete, getSettings, saveSeason, updateSettings } from '@/database/repositories'
 import { createBackup, restoreBackup, analyzeBackup } from '@/services/backup'
+import { deletePlan, emptyPlanDays, savePlan } from '@/database/strength'
 import { canonical, syncOnce, type SyncTransport } from '@/services/sync/engine'
 // @ts-expect-error plain JS test helper
 import { createBackend } from '../syncBackend.mjs'
@@ -224,6 +225,109 @@ describe('access rules of the server', () => {
     expect(await t.push(epoch, [item])).toEqual(['seasons|a'])
     expect(await t.push(epoch, [{ ...item, data: { v: 1 }, ts: 10 }])).toEqual([])
     expect((await t.pull(0)).rows[0].data).toEqual({ v: 2 })
+  })
+})
+
+describe('trainer access', () => {
+  const plan = (athleteId: string) => savePlan({ athleteId, name: 'Vom Trainer', startDate: '2026-10-12', endDate: '2026-11-22', notes: null, days: emptyPlanDays() })
+  async function linked() {
+    const { a, s } = await setupPhone()
+    await sync(phone)
+    const trainer = crypto.randomUUID()
+    await be.addUser(trainer, `t-${trainer}@example.test`)
+    await be.as(uid, 'select public.sync_add_trainer($1)', [`T-${trainer}@example.test `])
+    const tt: SyncTransport = be.transport(trainer, uid)
+    const syncT = (opts = {}) => syncOnce(mac, tt, uid, { trainer: true, ...opts })
+    return { a, s, trainer, tt, syncT }
+  }
+
+  it('trainer sees everything, sends plans, techniques and weights only', async () => {
+    const { a, s, syncT } = await linked()
+    await syncT()
+    expect(await mac.seasons.get(s.id)).toEqual(s)
+    setDbForTesting(mac)
+    const p = await plan(a.id)
+    const cur = await getSettings()
+    await updateSettings({ theme: 'light', timeZone: 'Asia/Tokyo', shotWeightsG: [...cur.shotWeightsG, 9999] })
+    expect((await syncT()).sent).toBe(2)
+    await sync(phone)
+    expect(await phone.plans.get(p.id)).toEqual(p)
+    expect(await phone.settings.get('app')).toMatchObject({ theme: 'dark', timeZone: 'Europe/Berlin', shotWeightsG: [...cur.shotWeightsG, 9999] })
+    await deletePlan(p.id)
+    await syncT()
+    await sync(phone)
+    expect(await phone.plans.count()).toBe(0)
+  })
+
+  it('training data is read-only on the device of the trainer', async () => {
+    const { a, s, syncT } = await linked()
+    await syncT()
+    await expect(mac.seasons.update(s.id, { name: 'x' })).rejects.toThrow(/nur ansehen/)
+    await expect(mac.seasons.delete(s.id)).rejects.toThrow(/nur ansehen/)
+    setDbForTesting(mac)
+    await expect(saveSeason({ athleteId: a.id, name: 'x', startDate: '2027-10-01', endDate: '2028-09-30', peakDate: null })).rejects.toThrow(/nur ansehen/)
+    // also after a restart
+    mac.close()
+    const again = new RingbuchDB(mac.name)
+    open.push(again)
+    await expect(again.seasons.delete(s.id)).rejects.toThrow(/nur ansehen/)
+    // changes of the athlete still arrive
+    await rename(phone, s.id, 'neu', Date.now() + 50)
+    await new Promise((r) => setTimeout(r, 60))
+    await sync(phone)
+    await syncOnce(again, be.transport((await be.as(uid, 'select member from public.sync_members'))[0].member, uid), uid, { trainer: true })
+    expect(await name(again, s.id)).toBe('neu')
+  })
+
+  it('the server refuses everything else from a trainer', async () => {
+    const { tt, trainer } = await linked()
+    const { epoch } = await tt.pull(0)
+    const item = { tbl: 'throws', id: 'a', data: {}, deleted: false, ts: Date.now() + 1e6, schema: 5 }
+    await expect(tt.push(epoch, [item])).rejects.toThrow(/not allowed/)
+    await expect(tt.push(epoch, [{ ...item, tbl: 'sessions', data: null, deleted: true }])).rejects.toThrow(/not allowed/)
+    await expect(tt.push(epoch, [{ ...item, tbl: 'settings', id: 'app', data: null, deleted: true }])).rejects.toThrow(/not allowed/)
+    expect(await be.as(trainer, 'update public.sync_records set ts = 1 returning id')).toEqual([])
+    expect(await be.as(trainer, 'delete from public.sync_records returning id')).toEqual([])
+    await expect(be.as(trainer, `insert into public.sync_records values ($1, 'throws', 'x', '{}', false, 1, 1, 1)`, [uid])).rejects.toThrow(/row-level security/)
+    await be.as(trainer, 'select public.sync_wipe()')
+    expect((await t.pull(0)).rows).toHaveLength(3)
+    await expect(be.as(trainer, 'select public.sync_add_trainer($1)', ['x@example.test'])).rejects.toThrow(/trainers cannot/)
+    await expect(be.as(trainer, 'insert into public.sync_members (owner, member, email) values ($1, $2, $3)', [trainer, uid, 'x'])).rejects.toThrow(/permission denied/)
+  })
+
+  it('access ends when the athlete removes the trainer', async () => {
+    const { trainer, tt, syncT } = await linked()
+    await syncT()
+    expect((await be.as(trainer, 'select public.sync_context() c'))[0].c.athlete).toBe(uid)
+    expect((await be.as(uid, 'select public.sync_context() c'))[0].c.trainers).toHaveLength(1)
+    await be.as(uid, 'select public.sync_remove_trainer($1)', [trainer])
+    expect((await be.as(trainer, 'select public.sync_context() c'))[0].c.athlete).toBeNull()
+    await expect(tt.pull(0)).rejects.toThrow(/no access/)
+    await expect(tt.push(crypto.randomUUID(), [])).rejects.toThrow(/no access/)
+    expect(await be.as(trainer, 'select * from public.sync_records')).toEqual([])
+  })
+
+  it('only existing accounts without own data can become trainers', async () => {
+    await setupPhone()
+    await sync(phone)
+    const other = crypto.randomUUID()
+    await be.addUser(other, 'other@example.test')
+    await expect(be.as(other, 'select public.sync_add_trainer($1)', ['nobody@example.test'])).rejects.toThrow(/unknown account/)
+    await be.pg.query('update auth.users set email = $1 where id = $2', [`a-${uid}@example.test`, uid])
+    await expect(be.as(other, 'select public.sync_add_trainer($1)', [`a-${uid}@example.test`])).rejects.toThrow(/has own data/)
+    await expect(be.as(uid, 'select public.sync_add_trainer($1)', [`a-${uid}@example.test`])).rejects.toThrow(/own account/)
+    await expect(be.as(null, 'select public.sync_context()')).rejects.toThrow(/permission denied/)
+    await expect(be.as(null, 'select public.sync_add_trainer($1)', ['x'])).rejects.toThrow(/permission denied/)
+  })
+
+  it('own data on a device never becomes a trainer copy without asking', async () => {
+    const { syncT, a } = await linked()
+    await sync(mac)
+    await expect(syncT()).rejects.toMatchObject({ problem: 'other-profile' })
+    await syncT({ replaceLocal: true })
+    expect(await mac.athletes.get(a.id)).toBeDefined()
+    expect(mac.trainer).toBe(true)
+    await expect(sync(mac)).rejects.toMatchObject({ problem: 'other-profile' })
   })
 })
 

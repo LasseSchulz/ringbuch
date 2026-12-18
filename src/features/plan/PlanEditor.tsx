@@ -16,6 +16,7 @@ import { cn } from '@/utils/cn'
 import { isoWeek } from '@/utils/dates'
 import type { PlanBlock, PlanBlockKind, PlanDay, TrainingPlan, Weekday } from '@/types/entities'
 import { activeOptions, weightOptions } from '@/features/throwing/helpers'
+import { PlanNotes } from '@/features/coach/PlanNotes'
 import { ExercisePicker } from '@/features/strength/ExercisePicker'
 import { BLOCK_KIND_LABEL, WEEKDAY_LABEL, WEEKDAY_SHORT, kwRange } from './format'
 
@@ -116,6 +117,8 @@ function Editor({ stored }: { stored: TrainingPlan }) {
         </Field>
         <Field label="Notizen" className="sm:col-span-3">{(fid) => <Textarea id={fid} rows={2} value={draft.notes ?? ''} onChange={(e) => setDraft({ ...draft, notes: e.target.value || null })} placeholder="z. B. Schwerpunkt Maximalkraft" />}</Field>
       </Card>
+
+      <PlanNotes plan={stored} />
 
       <div className="mb-4 flex gap-1.5 overflow-x-auto" role="tablist" aria-label="Wochentag">
         {WEEKDAYS.map((w) => {

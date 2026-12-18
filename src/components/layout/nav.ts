@@ -12,6 +12,8 @@ export const NAV_MAIN: NavItem[] = [
   { to: '/training', label: 'Stoßtraining', icon: Target },
   { to: '/kraft', label: 'Kraftraum', icon: Dumbbell },
   { to: '/plan', label: 'Trainingsplan', icon: CalendarRange },
+  { to: '/bloecke', label: 'Trainingsblöcke', icon: LineChart },
+  { to: '/wettkaempfe', label: 'Wettkämpfe', icon: Medal },
   { to: '/sprungtests', label: 'Sprungtests', icon: MoveVertical },
   { to: '/analysen', label: 'Analysen', icon: BarChart3 },
 ]
@@ -25,7 +27,6 @@ export const NAV_SYSTEM: NavItem[] = [
 export const ROADMAP: { label: string; phase: number; icon: LucideIcon }[] = [
   { label: 'Recovery & Readiness', phase: 2, icon: HeartPulse },
   { label: 'Enode-CSV-Import (braucht Exportdatei)', phase: 2, icon: FileUp },
-  { label: 'Wettkämpfe', phase: 3, icon: Medal },
   { label: 'Technik-Journal', phase: 3, icon: NotebookPen },
   { label: 'Erweiterte Analysen', phase: 4, icon: Activity },
   { label: 'Periodisierung & Belastungssteuerung', phase: 5, icon: LineChart },
