@@ -9,7 +9,7 @@ ausschließlich lokal (IndexedDB). Kein Konto, keine Cloud, keine Tracker.
 **Stand:** Phase 1 (Stoßtraining, Live-Modus, Historie, Dashboard, Analysen-Basis, Backup/Export, Offline).
 Details: [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
-## Funktionen (Stand 0.3.0)
+## Funktionen (Stand 0.3.1)
 
 - Stoßtraining mit Live-Eingabe am Ring, Historie, Dashboard, Analysen
 - Trainingsplan als Wochenvorlage, „Heute laut Plan“, Import aus Trainer-PDF (Wochentabelle, wird nur lokal gelesen) oder Plandatei (`.json`)

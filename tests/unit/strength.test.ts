@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loadInTargetZone, exerciseHistory, isExtrapolated, loadAtVelocity, lvProfile, targetHitRate, totalVolumeKg, phaseMatrix, setVerdict, summarizeReps, velocityLossStatus, weeklyVolume } from '@/analytics/strength'
+import { loadInTargetZone, exerciseHistory, isExtrapolated, loadAtVelocity, lvProfile, targetHitRate, totalVolumeKg, phaseMatrix, setVerdict, stopVelocity, summarizeReps, velocityLossStatus, weeklyVolume } from '@/analytics/strength'
 import { planForDate, weekdayOf, emptyPlanDays, strengthItemsForDay } from '@/database/strength'
 import { parseSetFields, typeVelocity } from '@/features/strength/setInput'
 import { fmtLoadKg, fmtMps, parseDecimal } from '@/utils/units'
@@ -72,6 +72,28 @@ describe('targets', () => {
     expect(verdict([0.6, 0.58, 0.55])).toBe('heavy')
     expect(verdict([null, null])).toBe('none')
     expect(setVerdict({ meanVelocityMps: 0.7, velocityLossPct: null }, null)).toBe('none')
+  })
+  it('set ended early = too heavy; examples from the athlete', () => {
+    const judge = (reps: number[], plan: { targetVelocityMps: number; velocityLossPct: number; plannedReps: number }) => {
+      const r = summarizeReps(reps)
+      return setVerdict({ reps: reps.length, repVelocitiesMps: reps, meanVelocityMps: r.mean, velocityLossPct: r.lossPct }, plan)
+    }
+    const snatch = { targetVelocityMps: 1.2, velocityLossPct: 20, plannedReps: 3 }
+    expect(summarizeReps([1.23, 1.13, 1.0]).lossPct).toBe(18.7)
+    expect(judge([1.23, 1.13, 1.0], snatch)).toBe('good')
+    const squat = { targetVelocityMps: 0.6, velocityLossPct: 20, plannedReps: 8 }
+    expect(judge([0.62, 0.61, 0.59, 0.57, 0.55, 0.53, 0.51, 0.5], squat)).toBe('good')
+    expect(judge([0.62, 0.6, 0.57, 0.53, 0.5, 0.47], squat)).toBe('stopped')
+    expect(judge([0.62, 0.6, 0.56, 0.52], squat)).toBe('stopped')
+    // all repetitions done, but the last one below the limit
+    expect(judge([0.62, 0.6, 0.57, 0.55, 0.53, 0.51, 0.5, 0.46], squat)).toBe('loss')
+    // light ramp-up set with fewer repetitions is fine
+    expect(judge([0.9, 0.89, 0.88], squat)).toBe('light')
+  })
+  it('stop velocity is the lowest value within the limit', () => {
+    expect(stopVelocity(1.2, 20)).toBe(0.96)
+    expect(stopVelocity(1.23, 20)).toBe(0.99)
+    expect(stopVelocity(1.2, null)).toBeNull()
   })
   it('velocity loss limit', () => {
     expect(velocityLossStatus({ velocityLossPct: 10 }, 10)).toBe('ok')

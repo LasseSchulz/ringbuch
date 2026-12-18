@@ -1,6 +1,6 @@
 # PROJECT_STATUS
 
-_Stand: 18.12.2026 · Version 0.3.0 · Schema v3_
+_Stand: 18.12.2026 · Version 0.3.1 · Schema v3_
 
 ## Deployment
 
@@ -137,7 +137,8 @@ Installation auf echtem iPhone/Android, Kalenderansicht und Vergleichsansicht pe
   Playwright 48 bestanden, 2 übersprungen (375–1920 px). Originaldateien (4 Trainer-PDFs, Excel, Sprungbericht) lokal
   komplett durchgespielt, sie liegen nicht im Repo. Nicht getestet: echtes iPhone.
 
-Offen: mit dem Trainer klären, ob die schnellste Wiederholung oder der Satz-Ø mit dem Ziel verglichen wird.
+- ✅ v0.3.1: Regel des Athleten: Ziel gilt für den Satzbeginn, unter der Verlustgrenze wird abgebrochen, nicht alle Wdh. geschafft
+  = Gewicht zu schwer. Neu: Stopp-Grenze im Live-Modus, „Nur n geschafft“, Einschätzung „Nicht alle Wdh.“.
 
 Gewünscht, noch offen: Sync iPhone/MacBook + Trainerzugriff, weiterhin offline nutzbar. Braucht Backend mit Login.
 Vorher Anbieter, Kosten und Datenschutz vorlegen (Entscheidung des Athleten).

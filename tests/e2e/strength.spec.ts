@@ -80,16 +80,26 @@ test('plan import → today plan → weight-room live entry → detail → analy
   await expect(page.getByRole('heading', { name: 'Kniebeuge' })).toBeVisible()
   await expect(page.getByLabel('Wdh.', { exact: true })).toHaveValue('5')
 
+  // set ended early: 3 of 5 repetitions
+  await page.getByLabel('Gewicht', { exact: true }).fill('150')
+  await page.getByLabel('Geschwindigkeit Wdh. 1').click()
+  await page.keyboard.type('051046039')
+  await expect(page.getByText('Stopp unter 0,41')).toBeVisible()
+  await page.getByRole('button', { name: 'Nur 3 geschafft' }).click()
+  await page.getByRole('button', { name: 'Satz speichern' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Nicht alle Wdh.' })).toContainText('nächster Satz leichter')
+  await expect(page.getByLabel('Wdh.', { exact: true })).toHaveValue('5')
+
   // reload resumes
   await page.reload()
-  await expect(page.getByText('2 Sätze')).toBeVisible()
+  await expect(page.getByText('3 Sätze')).toBeVisible()
 
   await page.getByRole('button', { name: 'Beenden' }).click()
   await page.getByRole('dialog').getByRole('radio', { name: /^7 –/ }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Abschließen' }).click()
   await expect(page).toHaveURL(/#\/kraft\/[^l]/)
   await expect(page.getByText('Arbeitssätze im Ziel')).toBeVisible()
-  await expect(page.getByText('1/2')).toBeVisible()
+  await expect(page.getByText('1/3')).toBeVisible()
 
   await page.goto('/#/kraft?tab=analyse')
   await expect(page.getByText('Last-Geschwindigkeits-Profil')).toBeVisible()

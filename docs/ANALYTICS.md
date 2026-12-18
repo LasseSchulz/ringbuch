@@ -39,8 +39,8 @@ Tests: `tests/unit/analytics.test.ts`.
 |---|---|
 | Volumen | Σ Gewicht (kg) × Wiederholungen. Sätze ohne Gewicht gibt es nicht (Pflichtfeld). |
 | Werte pro Wiederholung | Ø = Mittel der erfassten Wdh.; Geschwindigkeitsverlust = (schnellste − letzte) / schnellste × 100. Nur bei ≥ 2 erfassten Wdh. und erfasster letzter Wdh., sonst „–“. |
-| Satz-Geschwindigkeit | schnellste Wiederholung, wenn jede Wdh. erfasst ist, sonst eingetragener Ø. Grund: Der Satz-Ø sinkt mit dem geplanten Verlust und ließe lange Sätze zu schwer aussehen. Eigene Festlegung, mit dem Trainer abzustimmen. |
-| Einschätzung Satz | Im Ziel: Satz-Geschwindigkeit in Ziel ± 0,05 m/s und VL ≤ Limit · Schneller als Ziel: darüber (neutral, normal bei Steigerungssätzen) · Unter Ziel: darunter · Verlust zu hoch: VL > Limit. |
+| Satz-Geschwindigkeit | schnellste Wiederholung, wenn jede Wdh. erfasst ist, sonst eingetragener Ø. Grund: Der Satz-Ø sinkt mit dem geplanten Verlust und ließe lange Sätze zu schwer aussehen. Vom Athleten bestätigt: Die Zielgeschwindigkeit gilt für den Beginn des Satzes (Ø-Geschwindigkeit **einer** Wiederholung), der Verlust zählt ab dort. |
+| Einschätzung Satz | Im Ziel: Satz-Geschwindigkeit in Ziel ± 0,05 m/s und VL ≤ Limit · Schneller als Ziel: darüber (neutral, normal bei Steigerungssätzen) · Unter Ziel: darunter · Verlust zu hoch: VL > Limit · Nicht alle Wdh.: weniger Wiederholungen als geplant = Gewicht zu schwer (gilt nicht für leichtere Steigerungssätze ohne überschrittenes Limit). |
 | Arbeitssätze im Ziel | Anteil „Im Ziel“ an allen Sätzen mit Messwert und Ziel, ohne „Schneller als Ziel“. |
 | Gewicht × Phase | schnellste Satz-Geschwindigkeit je Gewicht und Trainingsplan (Phase = Plan, der den Tag abdeckt). |
 | VL-Limit | erfasster Geschwindigkeitsverlust ≤ geplantes Limit. |

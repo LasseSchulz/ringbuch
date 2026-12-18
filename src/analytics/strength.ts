@@ -61,18 +61,28 @@ export const TARGET_ZONE_MPS = 0.05
  * - light: faster than the target zone – expected for the first, lighter sets of a ramp, never a warning
  * - heavy: slower than the target zone
  * - loss:  velocity loss above the planned limit
+ * - stopped: fewer repetitions than planned. The athlete ends a set when the velocity falls below the loss limit,
+ *            so the load was too heavy. Lighter ramp-up sets with fewer repetitions stay "light".
  * - none:  nothing to compare
  */
-export type SetVerdict = 'good' | 'light' | 'heavy' | 'loss' | 'none'
+export type SetVerdict = 'good' | 'light' | 'heavy' | 'loss' | 'stopped' | 'none'
 
-export function setVerdict(set: VelocitySet & Pick<StrengthSet, 'velocityLossPct'>, item: { targetVelocityMps: number | null; velocityLossPct: number | null } | null): SetVerdict {
+/** Lowest velocity (two decimals, like the sensor) that still keeps the loss limit. */
+export function stopVelocity(startMps: number | null, limitPct: number | null): number | null {
+  if (startMps === null || limitPct === null) return null
+  return Math.ceil(startMps * (1 - limitPct / 100) * 100 - 1e-6) / 100
+}
+
+export function setVerdict(set: VelocitySet & Pick<StrengthSet, 'velocityLossPct'> & { reps?: number }, item: { targetVelocityMps: number | null; velocityLossPct: number | null; plannedReps?: number | null } | null): SetVerdict {
   const over = velocityLossStatus(set, item?.velocityLossPct ?? null) === 'over'
   const v = setVelocity(set)
   const target = item?.targetVelocityMps ?? null
   if (v === null || target === null) return over ? 'loss' : 'none'
+  const light = v > target + TARGET_ZONE_MPS + 1e-9
+  if (item?.plannedReps && set.reps !== undefined && set.reps < item.plannedReps && (!light || over)) return 'stopped'
   if (v < target - TARGET_ZONE_MPS - 1e-9) return 'heavy'
   if (over) return 'loss'
-  return v > target + TARGET_ZONE_MPS + 1e-9 ? 'light' : 'good'
+  return light ? 'light' : 'good'
 }
 
 /** Velocity-loss limit: kept when the recorded loss is at or below the planned limit. */

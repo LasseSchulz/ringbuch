@@ -6,7 +6,7 @@ import { useToast } from '@/components/ui/Toast'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/misc'
 import { addSessionExercise, addStrengthSet, deleteStrengthSet, DuplicateSetError } from '@/database/strength'
-import { exerciseHistory, isExtrapolated, loadAtVelocity, loadInTargetZone, lvProfile, setVelocity, TARGET_ZONE_MPS } from '@/analytics/strength'
+import { exerciseHistory, isExtrapolated, loadAtVelocity, loadInTargetZone, lvProfile, setVelocity, stopVelocity, TARGET_ZONE_MPS } from '@/analytics/strength'
 import { addDays, fmtDate } from '@/utils/dates'
 import { fmtLoadKg, fmtMps } from '@/utils/units'
 import { cn } from '@/utils/cn'
@@ -117,6 +117,8 @@ export function StrengthLive() {
       setRepVels([])
       setVel('')
       setVl('')
+      // after a set that was ended early the next one starts with the planned repetitions again
+      if (item?.plannedReps && p.value.reps < item.plannedReps) setReps(String(item.plannedReps))
       navigator.vibrate?.(15)
       setSavedId(s.id)
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
@@ -244,7 +246,7 @@ export function StrengthLive() {
               {exSets.length === 0 && <li className="px-1 text-xs text-fg-3">Noch kein Satz.{item?.targetVelocityMps ? ' Leichtere erste Sätze dürfen schneller sein als das Ziel.' : ''}</li>}
             </ol>
             {item?.targetVelocityMps != null && exSets.length > 0 && (
-              <p className="text-[11px] text-fg-3">Verglichen wird die schnellste Wiederholung mit dem Ziel (± {fmtMps(TARGET_ZONE_MPS)} m/s). VL = Verlust von der schnellsten zur letzten Wiederholung.</p>
+              <p className="text-[11px] text-fg-3">Verglichen wird die schnellste Wiederholung mit dem Ziel (± {fmtMps(TARGET_ZONE_MPS)} m/s). VL = Verlust von der schnellsten (meist der ersten) zur letzten Wiederholung. Nicht alle Wiederholungen geschafft = Gewicht zu schwer.</p>
             )}
           </section>
 
@@ -267,10 +269,10 @@ export function StrengthLive() {
               <NumberBox label="Wdh." value={reps} numeric onChange={(v) => setReps(v.replace(/[^\d]/g, ''))} error={errors.reps} onMinus={() => step(setReps, reps, -1, 1, 0)} onPlus={() => step(setReps, reps, 1, 1, 0)} />
             </div>
             <div className="flex items-center justify-between gap-2 text-xs text-fg-2">
-              <span className="num">{item?.targetVelocityMps ? `Ziel ${fmtMps(item.targetVelocityMps)} m/s` : 'Tempo (m/s)'}</span>
+              <span className="num">{item?.targetVelocityMps ? `Ziel ${fmtMps(item.targetVelocityMps)}${item.velocityLossPct !== null ? ` · Stopp < ${fmtMps(stopVelocity(item.targetVelocityMps, item.velocityLossPct))}` : ' m/s'}` : 'Tempo (m/s)'}</span>
               <VelocityModePicker value={mode} onChange={setMode} />
             </div>
-            {mode === 'reps' && <RepVelocityInputs count={Number(reps) || 0} values={repVels} onChange={setRepVels} error={errors.repVels} targets={item} onEnter={save} />}
+            {mode === 'reps' && <RepVelocityInputs count={Number(reps) || 0} values={repVels} onChange={setRepVels} error={errors.repVels} targets={item} onStopped={(n) => setReps(String(n))} onEnter={save} />}
             {mode === 'mean' && <div className="grid grid-cols-2 gap-2">
               <NumberBox label="Ø Geschw." unit="m/s" value={vel} onChange={setVel} error={errors.vel} placeholder={item?.targetVelocityMps ? `Ziel ${fmtMps(item.targetVelocityMps)}` : 'optional'} onEnter={save} />
               <NumberBox label="Geschw.-Verlust" unit="%" value={vl} onChange={setVl} error={errors.vl} placeholder={item?.velocityLossPct != null ? `max. ${item.velocityLossPct.toLocaleString('de-DE')}` : 'optional'} onEnter={save} />
