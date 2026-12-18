@@ -17,7 +17,7 @@ der Abgleich (`src/services/sync/`) tauscht nur Unterschiede aus.
 
 ## Einrichtung
 
-1. Projekt in der Region Central EU (Frankfurt) anlegen.
+1. Projekt in einer EU-Region anlegen (das bestehende liegt in West EU, Irland, `eu-west-1`).
 2. `supabase/setup.sql` im SQL Editor ausführen.
 3. Authentication → Sign In / Providers: „Allow new users to sign up“ ausschalten.
 4. Authentication → Users: Konto mit E-Mail und Passwort anlegen (automatisch bestätigt).
