@@ -17,6 +17,8 @@ import { kwRange } from './format'
 import { downloadText } from '@/utils/csv'
 import { fmtKg } from '@/utils/units'
 import { TodayPlan } from './TodayPlan'
+import { SpecialPlanDialog } from './SpecialPlanDialog'
+import type { SpecialMatch } from '@/services/specialPlan'
 
 export function PlanList() {
   const { plans, today, athlete, exercises, settings } = useAppData()
@@ -25,6 +27,7 @@ export function PlanList() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [preview, setPreview] = useState<PlanImportPreview | null>(null)
   const [pdfNotes, setPdfNotes] = useState<PdfPlanResult['notes'] | null>(null)
+  const [special, setSpecial] = useState<SpecialMatch[] | null>(null)
   const [reading, setReading] = useState(false)
   const sorted = [...plans].sort((a, b) => b.startDate.localeCompare(a.startDate))
 
@@ -40,13 +43,27 @@ export function PlanList() {
     run(async () => {
       if (list.length === 0 || !athlete) return
       const pdfs = list.filter((f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name))
+      const sheets = list.filter((f) => /\.xlsx$/i.test(f.name))
+      if (sheets.length > 0 && pdfs.length === 0) {
+        setReading(true)
+        try {
+          if (sheets[0].size > 10_000_000) throw new Error('Datei ist zu groß (max. 10 MB).')
+          const [{ readXlsx }, { matchSpecialPlan, parseSpecialPlan }] = await Promise.all([import('@/services/xlsx'), import('@/services/specialPlan')])
+          const phases = []
+          for (const f of sheets) phases.push(...parseSpecialPlan(await readXlsx(await f.arrayBuffer())))
+          setSpecial(matchSpecialPlan(phases, plans))
+        } finally {
+          setReading(false)
+        }
+        return
+      }
       if (pdfs.length > 0) {
         setReading(true)
         try {
           // pdf.js is only loaded when a PDF is actually chosen
           const { readPlansFromPdfs } = await import('@/services/pdfPlan')
           const r = await readPlansFromPdfs(pdfs, today)
-          setPdfNotes(r.notes)
+          setPdfNotes([...r.notes, ...sheets.map((f) => ({ fileName: f.name, plans: 0, warnings: ['Excel bitte danach einzeln importieren.'] }))])
           setPreview(
             r.file
               ? await analyzePlanData(r.file, athlete.id, settings)
@@ -78,12 +95,12 @@ export function PlanList() {
               ref={fileRef}
               type="file"
               multiple
-              accept=".pdf,application/pdf,.json,application/json"
+              accept=".pdf,application/pdf,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.json,application/json"
               className="hidden"
               aria-label="Plan-PDF oder Plandatei wählen"
               onChange={(e) => { void onFiles([...(e.target.files ?? [])]); e.target.value = '' }}
             />
-            <Button onClick={() => fileRef.current?.click()} disabled={busy}><Upload size={16} /> {reading ? 'PDF wird gelesen …' : 'Plan importieren (PDF)'}</Button>
+            <Button onClick={() => fileRef.current?.click()} disabled={busy}><Upload size={16} /> {reading ? 'PDF wird gelesen …' : 'Plan importieren (PDF, Excel)'}</Button>
             {plans.length > 0 && (
               <Button
                 onClick={() => downloadText(`ringbuch-plaene-${today}.json`, JSON.stringify(exportPlanFile(sorted, exercises, settings), null, 2), 'application/json')}
@@ -123,6 +140,7 @@ export function PlanList() {
         </Card>
       )}
 
+      {athlete && <SpecialPlanDialog matches={special} athleteId={athlete.id} onClose={() => setSpecial(null)} />}
       <Dialog
         open={preview !== null}
         onClose={closePreview}
@@ -175,6 +193,7 @@ export function PlanList() {
                     ))}
                   </ul>
                 </div>
+                {preview.plans.some((p) => p.replaces) && <p className="text-xs text-fg-2">Hast du „Spezielle Kraft“ aus Excel übernommen, importiere die Excel-Datei danach noch einmal.</p>}
                 {preview.newExercises.length > 0 && <p className="text-fg-2"><span className="font-medium text-fg">Neue Übungen:</span> {preview.newExercises.join(', ')}</p>}
                 {preview.newTechniques.length > 0 && <p className="text-fg-2"><span className="font-medium text-fg">Neue Technikvarianten:</span> {preview.newTechniques.join(', ')}</p>}
                 {preview.newWeightsG.length > 0 && <p className="text-fg-2"><span className="font-medium text-fg">Neue Kugelgewichte:</span> {preview.newWeightsG.map(fmtKg).join(', ')}</p>}

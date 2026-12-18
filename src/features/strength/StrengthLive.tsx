@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Check, Flag, Minus, Plus, X } from 'lucide-react'
 import { useAppData } from '@/hooks/useAppData'
@@ -6,13 +6,15 @@ import { useToast } from '@/components/ui/Toast'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/misc'
 import { addSessionExercise, addStrengthSet, deleteStrengthSet, DuplicateSetError } from '@/database/strength'
-import { exerciseHistory, isExtrapolated, loadAtVelocity, loadInTargetZone, lvProfile, TARGET_ZONE_MPS, velocityLossStatus, velocityStatus } from '@/analytics/strength'
+import { exerciseHistory, isExtrapolated, loadAtVelocity, loadInTargetZone, lvProfile, setVelocity, TARGET_ZONE_MPS } from '@/analytics/strength'
 import { addDays, fmtDate } from '@/utils/dates'
 import { fmtLoadKg, fmtMps } from '@/utils/units'
 import { cn } from '@/utils/cn'
 import type { StrengthSet } from '@/types/entities'
 import { exerciseName, fmtTargets } from '@/features/plan/format'
-import { parseSetFields, type SetFieldErrors } from './setInput'
+import { parseSetFields, type SetFieldErrors, type VelocityMode } from './setInput'
+import { fastest, feedbackFor, fmtLoss, fmtReps } from './feedback'
+import { RepVelocityInputs, VelocityModePicker } from './VelocityInput'
 import { SetEditDialog } from './SetEditDialog'
 import { StrengthFinishDialog } from './StrengthFinishDialog'
 import { ExercisePicker } from './ExercisePicker'
@@ -34,6 +36,10 @@ export function StrengthLive() {
   const [exId, setExId] = useState<string | null>(null)
   const [kg, setKg] = useState('')
   const [reps, setReps] = useState('')
+  // Last saved set: feedback and undo are shown in place, a toast would cover the input fields.
+  const [savedId, setSavedId] = useState<string | null>(null)
+  const [mode, setMode] = useState<VelocityMode>('reps')
+  const [repVels, setRepVels] = useState<string[]>([])
   const [vel, setVel] = useState('')
   const [vl, setVl] = useState('')
   const [errors, setErrors] = useState<SetFieldErrors>({})
@@ -41,7 +47,6 @@ export function StrengthLive() {
   const [editing, setEditing] = useState<StrengthSet | null>(null)
   const [finishing, setFinishing] = useState(false)
   const [picking, setPicking] = useState(false)
-  const velRef = useRef<HTMLInputElement>(null)
 
   // Default exercise: first planned exercise with open sets, else the first one.
   useEffect(() => {
@@ -72,7 +77,12 @@ export function StrengthLive() {
     const prevOther = [...otherSets].sort((a, b) => b.localDate.localeCompare(a.localDate) || b.createdAt.localeCompare(a.createdAt) || b.setNo - a.setNo)[0]
     const p = prevHere ?? prevOther
     setKg(p ? kgText(p.loadG) : '')
-    setReps(String(session.items.find((i) => i.exerciseId === exId)?.plannedReps ?? p?.reps ?? ''))
+    const planned = session.items.find((i) => i.exerciseId === exId)
+    setReps(String(planned?.plannedReps ?? p?.reps ?? ''))
+    // Sensor boxes for lifts with a velocity target or earlier sensor values; without them for e.g. rotation work.
+    const hadVelocity = strengthSets.some((s) => s.exerciseId === exId && setVelocity(s) !== null)
+    setMode(prevHere ? (prevHere.repVelocitiesMps ? 'reps' : prevHere.meanVelocityMps !== null ? 'mean' : planned?.targetVelocityMps ? 'reps' : 'off') : planned?.targetVelocityMps || hadVelocity || !planned?.plannedSets ? 'reps' : 'off')
+    setRepVels([])
     setVel('')
     setVl('')
     setErrors({})
@@ -98,17 +108,18 @@ export function StrengthLive() {
 
   const save = async () => {
     if (!exId || saving) return
-    const p = parseSetFields({ kg, reps, vel, vl })
+    const p = parseSetFields({ kg, reps, mode, repVels, vel, vl })
     setErrors(p.errors)
     if (!p.ok) return
     setSaving(true)
     try {
       const s = await addStrengthSet({ sessionId: session.id, exerciseId: exId, ...p.value })
+      setRepVels([])
       setVel('')
       setVl('')
       navigator.vibrate?.(15)
-      toast.show(`Satz ${s.setNo} gespeichert`, { tone: 'success', durationMs: 2500, action: { label: 'Rückgängig', onClick: () => void deleteStrengthSet(s.id) } })
-      velRef.current?.blur()
+      setSavedId(s.id)
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     } catch (e) {
       if (e instanceof DuplicateSetError) toast.show(e.message, { tone: 'warning' })
       else toast.show(e instanceof Error ? e.message : 'Speichern fehlgeschlagen', { tone: 'error' })
@@ -118,6 +129,8 @@ export function StrengthLive() {
   }
 
   const planned = item?.plannedSets ?? null
+  const saved = exSets.find((s) => s.id === savedId)
+  const savedFb = saved ? feedbackFor(saved, item) : null
   const targets = item ? fmtTargets(item) : ''
 
   return (
@@ -175,8 +188,9 @@ export function StrengthLive() {
             <div className="rounded-2xl border border-line bg-surface p-3 sm:p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <h1 className="text-lg font-semibold">{exerciseName(exercises, exId)}</h1>
-                {item?.plannedSets && <span className="num text-sm text-fg-2">Plan {item.plannedSets}×{item.plannedReps}{targets && ` · ${targets}`}</span>}
+                {item?.plannedSets && <span className="num text-sm text-fg-2">Plan {item.plannedSets}×{item.repsText ?? item.plannedReps}{targets && ` · ${targets}`}</span>}
               </div>
+              {item?.note && <p className="mt-1 text-sm text-fg-2">{item.note}</p>}
               <dl className="mt-2 space-y-1 text-xs text-fg-2">
                 {lastTime ? (
                   <div>
@@ -206,27 +220,31 @@ export function StrengthLive() {
 
             <ol className="space-y-1.5">
               {exSets.map((s) => {
-                const v = velocityStatus(s, item?.targetVelocityMps ?? null)
-                const l = velocityLossStatus(s, item?.velocityLossPct ?? null)
+                const fb = feedbackFor(s, item)
+                const best = fastest(s)
                 return (
                   <li key={s.id}>
-                    <button onClick={() => setEditing(s)} className="flex w-full items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2.5 text-left text-sm hover:bg-surface-2" aria-label={`Satz ${s.setNo} bearbeiten`}>
-                      <span className="num w-8 text-xs text-fg-3">#{s.setNo}</span>
-                      <span className="num min-w-0 flex-1 font-semibold">{fmtLoadKg(s.loadG)} kg × {s.reps}</span>
-                      <span className={cn('num text-right', v === 'hit' && 'text-success', v === 'below' && 'text-warning')}>
-                        {s.meanVelocityMps !== null ? `${fmtMps(s.meanVelocityMps)} m/s` : '– m/s'}
-                        {v === 'hit' && ' ✓'}
-                        {v === 'below' && ' ↓'}
+                    <button onClick={() => setEditing(s)} className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-left text-sm hover:bg-surface-2" aria-label={`Satz ${s.setNo} bearbeiten`}>
+                      <span className="flex items-center gap-3">
+                        <span className="num w-8 text-xs text-fg-3">#{s.setNo}</span>
+                        <span className="num min-w-0 flex-1 font-semibold">{fmtLoadKg(s.loadG)} kg × {s.reps}</span>
+                        <span className="num text-right">{best !== null ? `${fmtMps(best)} m/s` : s.meanVelocityMps !== null ? `Ø ${fmtMps(s.meanVelocityMps)} m/s` : ''}</span>
+                        {s.velocityLossPct !== null && <span className="num w-16 text-right text-xs text-fg-2">VL {fmtLoss(s.velocityLossPct)}</span>}
                       </span>
-                      <span className={cn('num w-16 text-right text-xs text-fg-2', l === 'over' && 'text-warning')}>{s.velocityLossPct !== null ? `VL ${s.velocityLossPct.toLocaleString('de-DE')} %` : ''}</span>
+                      {(s.repVelocitiesMps || fb) && (
+                        <span className="mt-0.5 flex items-baseline justify-between gap-3 pl-11 text-xs text-fg-2">
+                          <span className="num min-w-0">{s.repVelocitiesMps && fmtReps(s.repVelocitiesMps)}</span>
+                          {fb && <span className={cn('shrink-0 font-medium', fb.cls)}>{fb.mark} {fb.label}</span>}
+                        </span>
+                      )}
                     </button>
                   </li>
                 )
               })}
-              {exSets.length === 0 && <li className="px-1 text-xs text-fg-3">Noch kein Satz. Werte vom Enode-Display eintragen und speichern.</li>}
+              {exSets.length === 0 && <li className="px-1 text-xs text-fg-3">Noch kein Satz.{item?.targetVelocityMps ? ' Leichtere erste Sätze dürfen schneller sein als das Ziel.' : ''}</li>}
             </ol>
             {item?.targetVelocityMps != null && exSets.length > 0 && (
-              <p className="text-[11px] text-fg-3">✓ = Ø-Geschwindigkeit erreicht das Ziel, ↓ = darunter. VL orange = über dem geplanten Geschwindigkeitsverlust.</p>
+              <p className="text-[11px] text-fg-3">Verglichen wird die schnellste Wiederholung mit dem Ziel (± {fmtMps(TARGET_ZONE_MPS)} m/s). VL = Verlust von der schnellsten zur letzten Wiederholung.</p>
             )}
           </section>
 
@@ -236,12 +254,27 @@ export function StrengthLive() {
               <span className="font-medium text-fg">Satz {exSets.length + 1}{planned !== null && ` von ${planned}`}</span>
               {planned !== null && exSets.length >= planned && <span className="text-success">Geplante Sätze erledigt</span>}
             </div>
+            {saved && (
+              <div className="flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-1 text-xs" role="status">
+                <span className="min-w-0 flex-1">
+                  {savedFb ? <><span className={cn('font-medium', savedFb.cls)}>Satz {saved.setNo}: {savedFb.label}.</span> {savedFb.text}</> : `Satz ${saved.setNo} gespeichert`}
+                </span>
+                <Button variant="ghost" size="sm" onClick={() => deleteStrengthSet(saved.id)}>Rückgängig</Button>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-2">
               <NumberBox label="Gewicht" unit="kg" value={kg} onChange={setKg} error={errors.kg} onMinus={() => step(setKg, kg, -2.5, 0)} onPlus={() => step(setKg, kg, 2.5, 0)} />
               <NumberBox label="Wdh." value={reps} numeric onChange={(v) => setReps(v.replace(/[^\d]/g, ''))} error={errors.reps} onMinus={() => step(setReps, reps, -1, 1, 0)} onPlus={() => step(setReps, reps, 1, 1, 0)} />
-              <NumberBox inputRef={velRef} label="Ø Geschw." unit="m/s" value={vel} onChange={setVel} error={errors.vel} placeholder={item?.targetVelocityMps ? `Ziel ${fmtMps(item.targetVelocityMps)}` : 'optional'} onEnter={save} />
-              <NumberBox label="Geschw.-Verlust" unit="%" value={vl} onChange={setVl} error={errors.vl} placeholder={item?.velocityLossPct != null ? `max. ${item.velocityLossPct.toLocaleString('de-DE')}` : 'optional'} onEnter={save} />
             </div>
+            <div className="flex items-center justify-between gap-2 text-xs text-fg-2">
+              <span className="num">{item?.targetVelocityMps ? `Ziel ${fmtMps(item.targetVelocityMps)} m/s` : 'Tempo (m/s)'}</span>
+              <VelocityModePicker value={mode} onChange={setMode} />
+            </div>
+            {mode === 'reps' && <RepVelocityInputs count={Number(reps) || 0} values={repVels} onChange={setRepVels} error={errors.repVels} targets={item} onEnter={save} />}
+            {mode === 'mean' && <div className="grid grid-cols-2 gap-2">
+              <NumberBox label="Ø Geschw." unit="m/s" value={vel} onChange={setVel} error={errors.vel} placeholder={item?.targetVelocityMps ? `Ziel ${fmtMps(item.targetVelocityMps)}` : 'optional'} onEnter={save} />
+              <NumberBox label="Geschw.-Verlust" unit="%" value={vl} onChange={setVl} error={errors.vl} placeholder={item?.velocityLossPct != null ? `max. ${item.velocityLossPct.toLocaleString('de-DE')}` : 'optional'} onEnter={save} />
+            </div>}
             <Button variant="primary" size="xl" className="w-full" disabled={saving} onClick={save}>
               <Check size={22} /> Satz speichern
             </Button>
@@ -269,7 +302,7 @@ export function StrengthLive() {
   )
 }
 
-function NumberBox({ label, unit, value, onChange, error, onMinus, onPlus, placeholder, numeric, onEnter, inputRef }: {
+function NumberBox({ label, unit, value, onChange, error, onMinus, onPlus, placeholder, numeric, onEnter }: {
   label: string
   unit?: string
   value: string
@@ -280,7 +313,6 @@ function NumberBox({ label, unit, value, onChange, error, onMinus, onPlus, place
   placeholder?: string
   numeric?: boolean
   onEnter?: () => void
-  inputRef?: React.Ref<HTMLInputElement>
 }) {
   return (
     <div className={cn('rounded-xl border bg-bg px-2 py-1.5', error ? 'border-danger' : 'border-line')}>
@@ -295,7 +327,6 @@ function NumberBox({ label, unit, value, onChange, error, onMinus, onPlus, place
           </button>
         )}
         <input
-          ref={inputRef}
           inputMode={numeric ? 'numeric' : 'decimal'}
           enterKeyHint="done"
           aria-label={label}

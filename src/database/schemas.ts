@@ -55,6 +55,7 @@ export const sessionSchema = z.object({
   lastShotWeightG: z.number().int().min(1000).max(30000),
   lastTechnique: z.string().min(1).max(60),
   planRef: z.object({ planId: id, weekday: z.number().int().min(1).max(7) }).nullable().optional(),
+  withDistance: z.boolean().optional(),
 })
 
 export const throwSchema = z
@@ -77,7 +78,6 @@ export const throwSchema = z
     context: z.enum(['training', 'competition']),
     environment: z.enum(['indoor', 'outdoor']),
   })
-  .refine((t) => t.status !== 'valid' || t.distanceCm !== null, { message: 'Gültiger Stoß braucht eine Weite', path: ['distanceCm'] })
   .refine((t) => t.status !== 'skipped' || t.distanceCm === null, { message: 'Ausgelassener Versuch hat keine Weite', path: ['distanceCm'] })
 
 export const settingsSchema = z.object({
@@ -132,6 +132,7 @@ export const planStrengthItemSchema = z.object({
   targetVelocityMps: velocity.nullable(),
   velocityLossPct: vlPct.nullable(),
   note: shortText.nullable(),
+  repsText: z.string().max(40).nullable().optional(),
 })
 
 export const planBlockSchema = z.object({
@@ -175,6 +176,8 @@ export const strengthSessionSchema = z.object({
         plannedReps: count(100).nullable(),
         targetVelocityMps: velocity.nullable(),
         velocityLossPct: vlPct.nullable(),
+        repsText: z.string().max(40).nullable().optional(),
+        note: shortText.nullable().optional(),
       }),
     )
     .max(40),
@@ -188,6 +191,7 @@ export const strengthSetSchema = z.object({
   setNo: count(200),
   loadG: z.number().int().min(0, 'Gewicht fehlt').max(500_000, 'Gewicht über 500 kg'),
   reps: count(100),
+  repVelocitiesMps: z.array(velocity.nullable()).max(100).nullable().optional(),
   meanVelocityMps: velocity.nullable(),
   peakVelocityMps: velocity.nullable(),
   velocityLossPct: vlPct.nullable(),
@@ -198,6 +202,32 @@ export const strengthSetSchema = z.object({
   importBatchId: id.nullable(),
   notes: longText.nullable(),
 })
+
+export const jumpTestSchema = z
+  .object({
+    ...scoped,
+    localDate,
+    type: z.enum(['SJ', 'CMJ', 'CMJ_ARMS', 'DJ']),
+    boxHeightCm: z.number().min(5, 'Kastenhöhe 5–150 cm').max(150, 'Kastenhöhe 5–150 cm').nullable(),
+    attempts: z
+      .array(
+        z.object({
+          heightCm: z.number().min(1).max(100, 'Höhe über 100 cm').nullable(),
+          contactMs: z.number().min(50, 'Kontaktzeit 50–1000 ms').max(1000, 'Kontaktzeit 50–1000 ms').nullable(),
+          rsi: z.number().min(0).max(10).nullable(),
+          heightImpulseCm: z.number().min(0).max(150).nullable(),
+          maxForceN: z.number().min(0).max(50_000).nullable(),
+          relForcePct: z.number().min(0).max(5000).nullable(),
+          flagged: z.boolean(),
+        }),
+      )
+      .min(1, 'Mindestens ein Versuch')
+      .max(50),
+    reportBests: z.array(z.object({ metric: z.enum(['height', 'contact', 'rsi']), value: z.number().min(0).max(2000), localDate })).max(10),
+    source: z.enum(['manual', 'pdf']),
+    notes: longText.nullable(),
+  })
+  .refine((t) => t.attempts.some((a) => a.heightCm !== null), { message: 'Mindestens ein Versuch mit Sprunghöhe', path: ['attempts'] })
 
 /** Tables without a UI yet are validated loosely (object with id) so backups round-trip them. */
 export const looseRecordSchema = z.object({ id }).passthrough()

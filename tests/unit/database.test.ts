@@ -43,9 +43,12 @@ describe('throws', () => {
     await addThrow({ sessionId: s.id, status: 'valid', distanceCm: 1842, shotWeightG: 7260, technique: 'rotation', at: at(40) })
     expect(await getDb().throws.count()).toBe(2)
   })
-  it('valid throw needs a distance', async () => {
+  it('valid throw may be counted without a distance, but a skipped one never has one', async () => {
     const { s } = await setup()
-    await expect(addThrow({ sessionId: s.id, status: 'valid', distanceCm: null, shotWeightG: 7260, technique: 'rotation' })).rejects.toThrow()
+    const t = await addThrow({ sessionId: s.id, status: 'valid', distanceCm: null, shotWeightG: 7260, technique: 'rotation' })
+    expect(t.distanceCm).toBeNull()
+    const k = await addThrow({ sessionId: s.id, status: 'skipped', distanceCm: 1700, shotWeightG: 7260, technique: 'rotation' }).catch(() => null)
+    expect(k?.distanceCm ?? null).toBeNull()
   })
   it('undo removes the last attempt; edit keeps invariants', async () => {
     const { s } = await setup()

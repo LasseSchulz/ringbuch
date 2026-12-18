@@ -116,7 +116,7 @@ export function strengthItemsForDay(day: PlanDay): StrengthSessionItem[] {
   return day.blocks
     .filter((b) => b.kind === 'strength')
     .flatMap((b) => b.strengthItems)
-    .map((i) => ({ exerciseId: i.exerciseId, plannedSets: i.sets, plannedReps: i.reps, targetVelocityMps: i.targetVelocityMps, velocityLossPct: i.velocityLossPct }))
+    .map((i) => ({ exerciseId: i.exerciseId, plannedSets: i.sets, plannedReps: i.reps, targetVelocityMps: i.targetVelocityMps, velocityLossPct: i.velocityLossPct, repsText: i.repsText ?? null, note: i.note }))
 }
 
 // ------------------------------------------------------------------ strength sessions
@@ -195,6 +195,7 @@ export interface SetInput {
   reps: number
   meanVelocityMps: number | null
   velocityLossPct: number | null
+  repVelocitiesMps?: (number | null)[] | null
   peakVelocityMps?: number | null
   notes?: string | null
 }
@@ -228,6 +229,7 @@ export async function addStrengthSet(input: SetInput, opts: { allowDuplicate?: b
       setNo: prev.reduce((m, s) => Math.max(m, s.setNo), 0) + 1,
       loadG: input.loadG,
       reps: input.reps,
+      repVelocitiesMps: input.repVelocitiesMps ?? null,
       meanVelocityMps: input.meanVelocityMps,
       peakVelocityMps: input.peakVelocityMps ?? null,
       velocityLossPct: input.velocityLossPct,
@@ -250,7 +252,7 @@ export async function addStrengthSet(input: SetInput, opts: { allowDuplicate?: b
   })
 }
 
-export async function updateStrengthSet(id: Id, patch: Partial<Pick<StrengthSet, 'loadG' | 'reps' | 'meanVelocityMps' | 'velocityLossPct' | 'peakVelocityMps' | 'notes'>>): Promise<void> {
+export async function updateStrengthSet(id: Id, patch: Partial<Pick<StrengthSet, 'loadG' | 'reps' | 'repVelocitiesMps' | 'meanVelocityMps' | 'velocityLossPct' | 'peakVelocityMps' | 'notes'>>): Promise<void> {
   const db = getDb()
   const cur = await db.strengthSets.get(id)
   if (!cur) throw new ValidationError('Satz nicht gefunden')

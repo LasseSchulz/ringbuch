@@ -38,15 +38,31 @@ Tests: `tests/unit/analytics.test.ts`.
 | Kennzahl | Definition |
 |---|---|
 | Volumen | Σ Gewicht (kg) × Wiederholungen. Sätze ohne Gewicht gibt es nicht (Pflichtfeld). |
-| Ziel erreicht | Ø-Geschwindigkeit des Satzes ≥ geplante Zielgeschwindigkeit. Ohne Messwert oder Ziel: „unbekannt“, zählt nicht in die Quote. |
+| Werte pro Wiederholung | Ø = Mittel der erfassten Wdh.; Geschwindigkeitsverlust = (schnellste − letzte) / schnellste × 100. Nur bei ≥ 2 erfassten Wdh. und erfasster letzter Wdh., sonst „–“. |
+| Satz-Geschwindigkeit | schnellste Wiederholung, wenn jede Wdh. erfasst ist, sonst eingetragener Ø. Grund: Der Satz-Ø sinkt mit dem geplanten Verlust und ließe lange Sätze zu schwer aussehen. Eigene Festlegung, mit dem Trainer abzustimmen. |
+| Einschätzung Satz | Im Ziel: Satz-Geschwindigkeit in Ziel ± 0,05 m/s und VL ≤ Limit · Schneller als Ziel: darüber (neutral, normal bei Steigerungssätzen) · Unter Ziel: darunter · Verlust zu hoch: VL > Limit. |
+| Arbeitssätze im Ziel | Anteil „Im Ziel“ an allen Sätzen mit Messwert und Ziel, ohne „Schneller als Ziel“. |
+| Gewicht × Phase | schnellste Satz-Geschwindigkeit je Gewicht und Trainingsplan (Phase = Plan, der den Tag abdeckt). |
 | VL-Limit | erfasster Geschwindigkeitsverlust ≤ geplantes Limit. |
 | Top-Satz | schwerster Satz einer Einheit (bei Gleichstand höhere Geschwindigkeit). Hängt vom Plan ab, kein reiner Leistungsindikator. |
 | LV-Profil | lineare Regression v = a + b·kg über Sätze einer Übung im Zeitraum. Nur bei ≥ 4 Sätzen mit Geschwindigkeit, Lastspanne ≥ 15 % und negativer Steigung. Last bei Zielgeschwindigkeit = (v − a)/b, als „Schätzung“ beschriftet, außerhalb ±5 % des gemessenen Lastbereichs als „extrapoliert“. |
-| Ø-Last im Zielbereich | Mittel der Lasten aller Sätze mit Ø-Geschwindigkeit innerhalb Ziel ± 0,05 m/s. Fallback, wenn die Lasten für eine Regression zu ähnlich sind (typisch beim VBT-Training nur mit Arbeitssätzen). |
+| Ø-Last im Zielbereich | Mittel der Lasten aller Sätze mit Satz-Geschwindigkeit innerhalb Ziel ± 0,05 m/s. Fallback, wenn die Lasten für eine Regression zu ähnlich sind (typisch beim VBT-Training nur mit Arbeitssätzen). |
 
 Nicht umgesetzt (bewusst): 1RM-Schätzung. Sie braucht eine übungsspezifische minimale Geschwindigkeit
 (MVT), die individuell bestimmt werden muss; `Exercise.mvtMps` ist dafür reserviert.
 Mittlere und maximale Geschwindigkeit werden nie gemischt (`meanVelocityMps` vs. `peakVelocityMps`).
+
+## Sprungtests
+
+| Kennzahl | Definition |
+|---|---|
+| RKI | Sprunghöhe (m) / Bodenkontaktzeit (s). Aus dem Bericht übernommen, bei Handeingabe berechnet. |
+| Tagesbester | höchster Wert, bei Kontaktzeit der niedrigste. Versuche ohne Messwert zählen nicht; im Bericht markierte mit Messwert zählen. |
+| Vergleich | nur gleiche Sprungart, beim Drop Jump gleiche Kastenhöhe. Gegen den letzten Testtag und gegen den Schnitt der bis zu 8 vorherigen Tagesbesten. |
+| Üblicher Bereich | z = (Tagesbester − Schnitt) / Stichproben-SD der vorherigen Tagesbesten, ab 3 Tagen. \|z\| < 1 = üblich. |
+| PB | bester Wert aus erfassten Tests und den im Bericht genannten Bestwerten (als „laut Bericht“ gekennzeichnet). |
+
+Keine Normwerte und keine Ermüdungs- oder Verletzungsdiagnose.
 
 ## Zeiträume
 

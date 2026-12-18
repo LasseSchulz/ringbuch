@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { loadInTargetZone, exerciseHistory, isExtrapolated, loadAtVelocity, lvProfile, targetHitRate, totalVolumeKg, velocityLossStatus, velocityStatus, weeklyVolume } from '@/analytics/strength'
+import { loadInTargetZone, exerciseHistory, isExtrapolated, loadAtVelocity, lvProfile, targetHitRate, totalVolumeKg, phaseMatrix, setVerdict, summarizeReps, velocityLossStatus, weeklyVolume } from '@/analytics/strength'
 import { planForDate, weekdayOf, emptyPlanDays, strengthItemsForDay } from '@/database/strength'
-import { parseSetFields } from '@/features/strength/setInput'
+import { parseSetFields, typeVelocity } from '@/features/strength/setInput'
 import { fmtLoadKg, fmtMps, parseDecimal } from '@/utils/units'
 import type { StrengthSet, TrainingPlan } from '@/types/entities'
 
@@ -50,11 +50,28 @@ describe('target zone', () => {
 })
 
 describe('targets', () => {
-  it('velocity target: at or above is hit, missing is unknown', () => {
-    expect(velocityStatus({ meanVelocityMps: 1.2 }, 1.2)).toBe('hit')
-    expect(velocityStatus({ meanVelocityMps: 1.19 }, 1.2)).toBe('below')
-    expect(velocityStatus({ meanVelocityMps: null }, 1.2)).toBe('unknown')
-    expect(velocityStatus({ meanVelocityMps: 1.3 }, null)).toBe('unknown')
+  const item = { targetVelocityMps: 0.7, velocityLossPct: 20 }
+  const verdict = (reps: (number | null)[]) => {
+    const r = summarizeReps(reps)
+    return setVerdict({ repVelocitiesMps: reps, meanVelocityMps: r.mean, velocityLossPct: r.lossPct }, item)
+  }
+  it('mean, fastest and loss from every repetition', () => {
+    expect(summarizeReps([0.72, 0.75, 0.6])).toEqual({ mean: 0.69, fastest: 0.75, lossPct: 20, captured: 3 })
+    // last repetition missing → loss unknown instead of wrong
+    expect(summarizeReps([0.72, null, null])).toMatchObject({ mean: 0.72, lossPct: null, captured: 1 })
+    expect(summarizeReps([0.8, 0.7, null]).lossPct).toBeNull()
+    expect(summarizeReps([0.7, 0.75]).lossPct).toBe(0)
+    expect(summarizeReps([null, null])).toEqual({ mean: null, fastest: null, lossPct: null, captured: 0 })
+  })
+  it('lighter, faster sets are neutral; loss and too heavy are flagged', () => {
+    expect(verdict([0.95, 0.94, 0.93])).toBe('light')
+    expect(verdict([0.72, 0.7, 0.66])).toBe('good')
+    expect(verdict([0.65, 0.64, 0.63])).toBe('good')
+    expect(verdict([0.75, 0.7, 0.62])).toBe('good')
+    expect(verdict([0.72, 0.65, 0.5])).toBe('loss')
+    expect(verdict([0.6, 0.58, 0.55])).toBe('heavy')
+    expect(verdict([null, null])).toBe('none')
+    expect(setVerdict({ meanVelocityMps: 0.7, velocityLossPct: null }, null)).toBe('none')
   })
   it('velocity loss limit', () => {
     expect(velocityLossStatus({ velocityLossPct: 10 }, 10)).toBe('ok')
@@ -65,6 +82,27 @@ describe('targets', () => {
     const session = { items: [{ exerciseId: 'e1', plannedSets: 4, plannedReps: 3, targetVelocityMps: 1.2, velocityLossPct: 10 }] }
     const sets = [mkSet({ loadG: 80000, meanVelocityMps: 1.25 }), mkSet({ loadG: 85000, meanVelocityMps: 1.1 }), mkSet({ loadG: 85000 }), mkSet({ loadG: 50000, exerciseId: 'e2', meanVelocityMps: 1 })]
     expect(targetHitRate(session, sets)).toEqual({ hit: 1, measured: 2 })
+    // ramp-up set does not change the rate
+    expect(targetHitRate(session, [...sets, mkSet({ loadG: 60000, meanVelocityMps: 1.5 })])).toEqual({ hit: 1, measured: 2 })
+  })
+})
+
+describe('load and velocity per training phase', () => {
+  it('keeps the fastest velocity per load and phase', () => {
+    const phase = (d: string) => (d < '2026-11-01' ? { key: 'p1', label: 'P1', startDate: '2026-10-01' } : d < '2026-12-01' ? { key: 'p2', label: 'P2', startDate: '2026-11-01' } : null)
+    const m = phaseMatrix(
+      [
+        mkSet({ localDate: '2026-11-10', loadG: 80000, meanVelocityMps: 0.8 }),
+        mkSet({ localDate: '2026-10-10', loadG: 80000, meanVelocityMps: 0.7, repVelocitiesMps: [0.74, 0.66] }),
+        mkSet({ localDate: '2026-10-12', loadG: 80000, meanVelocityMps: 0.71 }),
+        mkSet({ localDate: '2026-12-10', loadG: 90000, meanVelocityMps: 0.6 }),
+        mkSet({ localDate: '2026-12-10', loadG: 95000 }),
+      ],
+      phase,
+    )
+    expect(m.phases.map((p) => p.label)).toEqual(['Ohne Plan', 'P1', 'P2'])
+    expect(m.rows.map((r) => r.loadG)).toEqual([90000, 80000])
+    expect(m.rows[1].cells).toEqual({ p1: { velocity: 0.74, sets: 2 }, p2: { velocity: 0.8, sets: 1 } })
   })
 })
 
@@ -109,13 +147,13 @@ describe('plans', () => {
     const day = { weekday: 1 as const, blocks: [
       { id: 'b1', title: 'Stöße', kind: 'throw' as const, text: null, throwItems: [], strengthItems: [] },
       { id: 'b2', title: 'Max', kind: 'strength' as const, text: null, throwItems: [], strengthItems: [
-        { id: 'i1', exerciseId: 'e1', sets: 4, reps: 3, targetVelocityMps: 1.2, velocityLossPct: 10, note: null },
+        { id: 'i1', exerciseId: 'e1', sets: 4, reps: 3, targetVelocityMps: 1.2, velocityLossPct: 10, note: 'Pause 3 min', repsText: '3–5' },
         { id: 'i2', exerciseId: 'e2', sets: 4, reps: 3, targetVelocityMps: 0.4, velocityLossPct: null, note: null },
       ] },
     ] }
     expect(strengthItemsForDay(day)).toEqual([
-      { exerciseId: 'e1', plannedSets: 4, plannedReps: 3, targetVelocityMps: 1.2, velocityLossPct: 10 },
-      { exerciseId: 'e2', plannedSets: 4, plannedReps: 3, targetVelocityMps: 0.4, velocityLossPct: null },
+      { exerciseId: 'e1', plannedSets: 4, plannedReps: 3, targetVelocityMps: 1.2, velocityLossPct: 10, note: 'Pause 3 min', repsText: '3–5' },
+      { exerciseId: 'e2', plannedSets: 4, plannedReps: 3, targetVelocityMps: 0.4, velocityLossPct: null, note: null, repsText: null },
     ])
   })
 })
@@ -128,9 +166,25 @@ describe('set input', () => {
     expect(parseDecimal('1,2,3')).toBeUndefined()
     expect(parseDecimal('abc')).toBeUndefined()
   })
+  it('velocity boxes: three digits complete a value', () => {
+    expect(typeVelocity('07')).toEqual({ text: '07', done: false })
+    expect(typeVelocity('072')).toEqual({ text: '0,72', done: true })
+    expect(typeVelocity('1.2')).toEqual({ text: '1,2', done: false })
+    expect(typeVelocity(',7')).toEqual({ text: '0,7', done: false })
+    expect(typeVelocity('0,725')).toEqual({ text: '0,72', done: true })
+  })
+  it('repetition mode calculates mean and loss and ignores surplus boxes', () => {
+    const r = parseSetFields({ kg: '80', reps: '3', mode: 'reps', repVels: ['0,75', '0,72', '0,60', '0,10'], vel: '', vl: '' })
+    expect(r.ok && r.value).toEqual({ loadG: 80000, reps: 3, repVelocitiesMps: [0.75, 0.72, 0.6], meanVelocityMps: 0.69, velocityLossPct: 20 })
+    const none = parseSetFields({ kg: '80', reps: '3', mode: 'reps', repVels: [], vel: '9', vl: '' })
+    expect(none.ok && none.value).toMatchObject({ repVelocitiesMps: null, meanVelocityMps: null })
+    expect(parseSetFields({ kg: '80', reps: '1', mode: 'reps', repVels: ['7,00'], vel: '', vl: '' }).errors.repVels).toBeTruthy()
+    // unfinished entry must not become 4 m/s
+    expect(parseSetFields({ kg: '80', reps: '1', mode: 'reps', repVels: ['04'], vel: '', vl: '' }).errors.repVels).toBeTruthy()
+  })
   it('validates a set; velocity and VL are optional', () => {
     const r = parseSetFields({ kg: '82,5', reps: '3', vel: '1,21', vl: '' })
-    expect(r.ok && r.value).toEqual({ loadG: 82500, reps: 3, meanVelocityMps: 1.21, velocityLossPct: null })
+    expect(r.ok && r.value).toEqual({ repVelocitiesMps: null, loadG: 82500, reps: 3, meanVelocityMps: 1.21, velocityLossPct: null })
     const bad = parseSetFields({ kg: '', reps: '0', vel: '7', vl: '120' })
     expect(bad.ok).toBe(false)
     expect(Object.keys(bad.errors).sort()).toEqual(['kg', 'reps', 'vel', 'vl'])

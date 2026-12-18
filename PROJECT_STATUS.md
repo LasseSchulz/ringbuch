@@ -1,6 +1,6 @@
 # PROJECT_STATUS
 
-_Stand: 18.12.2026 · Version 0.2.2 · Schema v2_
+_Stand: 18.12.2026 · Version 0.3.0 · Schema v3_
 
 ## Deployment
 
@@ -124,15 +124,23 @@ Installation auf echtem iPhone/Android, Kalenderansicht und Vergleichsansicht pe
   Gesamtlauf danach: Vitest 103/103, Playwright 33 bestanden, 2 übersprungen.
 - PDF-Import auf dem echten Gerät vom Athleten bestätigt.
 
-Gewünscht, noch offen:
-1. Krafttraining: Geschwindigkeit **jeder Wiederholung** eintragen, Geschwindigkeitsverlust automatisch berechnen,
-   Rückmeldung je Satz. Der Athlet steigert das Gewicht von Satz zu Satz: erste, leichtere Sätze nicht als
-   Abweichung bewerten. Übersicht Gewicht ↔ Geschwindigkeit je Trainingsphase.
-2. Stoßen: Einheit „auf Weite“ oder „Technik“ (ohne Weiten), vorher oder nachträglich wählbar;
-   Technikschwerpunkte bei beiden Arten eintragbar.
-3. Sprungtests: Squat Jump (meist 5 Versuche, Höhe), Drop Jump (Kontaktzeit + Höhe). Wartet auf Beispielauswertung.
-4. Plan „Spezielle Kraft“ je Trainingsphase aus Excel. Wartet auf Datei.
-5. Sync iPhone/MacBook + Trainerzugriff, weiterhin offline nutzbar. Braucht Backend mit Login (Entscheidung offen).
+- ✅ v0.3.0 (alle vier Wünsche umgesetzt):
+  1. **Kraft:** ein Feld pro Wiederholung („072“ → 0,72, springt weiter), Ø und Geschwindigkeitsverlust berechnet,
+     Einschätzung je Satz (`setVerdict`), leichtere Steigerungssätze neutral und nicht in der Quote, Tabelle Gewicht ×
+     Trainingsphase. „Nur Ø“ und „Ohne“ bleiben möglich. Rückmeldung steht im Eingabebereich statt als Toast.
+  2. **Stoßen:** „Weiten eintragen“ / „Nur zählen“ (Standard bei Techniktraining), jederzeit umschaltbar; Schwerpunkte
+     beim Start, live, beim Abschluss und nachträglich, eigene Schwerpunkte werden gemerkt; Trainingsart beim Abschluss änderbar.
+  3. **Sprungtests** (`/sprungtests`): SJ, DJ, CMJ mit/ohne Arme; Handeingabe und PDF-Bericht mit Vorschau.
+  4. **Spezielle Kraft** aus Excel in die Wochenpläne. Ein erneuter PDF-Import ersetzt den Plan, danach Excel neu importieren.
+
+  Ausgeführt am 18.12.2026: `tsc` 0 Fehler, `oxlint` 0 Fehler, Vitest 122/122 (u. a. Migration v2 → v3, Backup Schema 2),
+  Playwright 48 bestanden, 2 übersprungen (375–1920 px). Originaldateien (4 Trainer-PDFs, Excel, Sprungbericht) lokal
+  komplett durchgespielt, sie liegen nicht im Repo. Nicht getestet: echtes iPhone.
+
+Offen: mit dem Trainer klären, ob die schnellste Wiederholung oder der Satz-Ø mit dem Ziel verglichen wird.
+
+Gewünscht, noch offen: Sync iPhone/MacBook + Trainerzugriff, weiterhin offline nutzbar. Braucht Backend mit Login.
+Vorher Anbieter, Kosten und Datenschutz vorlegen (Entscheidung des Athleten).
 
 ## Nächste konkrete Schritte (Rest Phase 2)
 
@@ -141,7 +149,7 @@ Gewünscht, noch offen:
 3. Enode-CSV-Import erst, wenn eine echte Exportdatei vorliegt (Trainer-/Vereinsportal „Data export“
    oder Datenauskunft nach DSGVO Art. 20). Format nicht erfinden. Generischer CSV-Assistent ist vorbereitet
    (`importBatches`, `importMappings`, `StrengthSet.source = 'import'`).
-4. Wiederholungs-Ebene (`strengthReps`) erst mit Importdaten sinnvoll.
+4. Wiederholungen liegen eingebettet in `StrengthSet.repVelocitiesMps`; die Tabelle `strengthReps` bleibt für Importdaten reserviert.
 
 ## Einstiegspunkt für die nächste Sitzung
 

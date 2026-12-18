@@ -48,18 +48,25 @@ test('plan import → today plan → weight-room live entry → detail → analy
 
   await page.getByLabel('Gewicht', { exact: true }).fill('80')
   await expect(page.getByLabel('Wdh.', { exact: true })).toHaveValue('3')
-  await page.getByLabel('Ø Geschw.', { exact: true }).fill('1,22')
+  // three digits per repetition, focus moves on by itself
+  await page.getByLabel('Geschwindigkeit Wdh. 1').click()
+  await page.keyboard.type('122120108')
+  await expect(page.getByLabel('Geschwindigkeit Wdh. 3')).toHaveValue('1,08')
+  await expect(page.getByText(/Schnellste 1,22 · Ø 1,17 · Verlust 11,5 %/)).toBeVisible()
   await page.getByRole('button', { name: 'Satz speichern' }).click()
   await expect(page.getByRole('button', { name: 'Satz 1 bearbeiten' })).toContainText('80 kg × 3')
-  await expect(page.getByRole('button', { name: 'Satz 1 bearbeiten' })).toContainText('1,22 m/s ✓')
+  await expect(page.getByRole('button', { name: 'Satz 1 bearbeiten' })).toContainText('✓ Im Ziel')
+  await expect(page.getByRole('status').filter({ hasText: 'Satz 1: Im Ziel.' })).toBeVisible()
 
   // weight stays, + step adds 2.5 kg
   await page.getByRole('button', { name: 'Gewicht erhöhen' }).click()
   await expect(page.getByLabel('Gewicht', { exact: true })).toHaveValue('82,5')
+  await expect(page.getByLabel('Geschwindigkeit Wdh. 1')).toHaveValue('')
+  await page.getByRole('radio', { name: 'Nur Ø' }).click()
   await page.getByLabel('Ø Geschw.', { exact: true }).fill('1,15')
   await page.getByLabel('Geschw.-Verlust', { exact: true }).fill('25')
   await page.getByLabel('Geschw.-Verlust', { exact: true }).press('Enter')
-  await expect(page.getByRole('button', { name: 'Satz 2 bearbeiten' })).toContainText('1,15 m/s ↓')
+  await expect(page.getByRole('button', { name: 'Satz 2 bearbeiten' })).toContainText('! Verlust zu hoch')
   await expect(page.getByText('Satz 3 von 4')).toBeVisible()
 
   // invalid velocity is rejected
@@ -81,12 +88,14 @@ test('plan import → today plan → weight-room live entry → detail → analy
   await page.getByRole('dialog').getByRole('radio', { name: /^7 –/ }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Abschließen' }).click()
   await expect(page).toHaveURL(/#\/kraft\/[^l]/)
-  await expect(page.getByText('Ziel-Geschw. erreicht')).toBeVisible()
+  await expect(page.getByText('Arbeitssätze im Ziel')).toBeVisible()
   await expect(page.getByText('1/2')).toBeVisible()
 
   await page.goto('/#/kraft?tab=analyse')
   await expect(page.getByText('Last-Geschwindigkeits-Profil')).toBeVisible()
   await expect(page.getByText('Kein Profil')).toBeVisible()
+  await expect(page.getByText('Gewicht und Geschwindigkeit je Trainingsphase')).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: 'E2E-Plan' })).toBeVisible()
 })
 
 test('plan editor: add block and save', async ({ page }) => {

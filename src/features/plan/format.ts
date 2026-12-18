@@ -31,5 +31,5 @@ export function fmtTargets(i: { targetVelocityMps: number | null; velocityLossPc
 
 export function fmtStrengthItem(exercises: Exercise[], s: PlanStrengthItem): string {
   const t = fmtTargets(s)
-  return `${exerciseName(exercises, s.exerciseId)} ${s.sets}×${s.reps}${t ? ` · ${t}` : ''}${s.note ? ` · ${s.note}` : ''}`
+  return `${exerciseName(exercises, s.exerciseId)} ${s.sets}×${s.repsText ?? s.reps}${t ? ` · ${t}` : ''}${s.note ? ` · ${s.note}` : ''}`
 }

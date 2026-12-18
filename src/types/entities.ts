@@ -68,6 +68,11 @@ export interface TrainingSession extends AthleteScoped {
   lastTechnique: string
   /** Plan day this session was started from (Phase 2). Missing on older records = null. */
   planRef?: PlanRef | null
+  /**
+   * false = throws are only counted, without distances (typical technique session).
+   * Missing on older records = true. Can be switched at any time; single throws keep what was recorded.
+   */
+  withDistance?: boolean
 }
 
 export interface Throw extends AthleteScoped {
@@ -77,7 +82,7 @@ export interface Throw extends AthleteScoped {
   at: IsoDateTime
   localDate: LocalDate
   attemptNo: number
-  /** null for fouls without measurement and skipped attempts. */
+  /** null = not measured (counted throws of technique sessions, fouls without measurement, skipped attempts). */
   distanceCm: number | null
   shotWeightG: number
   technique: string
@@ -158,6 +163,8 @@ export interface PlanStrengthItem {
   /** Allowed velocity loss within a set in percent. */
   velocityLossPct: number | null
   note: string | null
+  /** Repetitions as written in the plan when a number is not enough, e.g. "6–8 pro Seite". `reps` is then the lower bound. */
+  repsText?: string | null
 }
 
 export type PlanBlockKind = 'throw' | 'strength' | 'note'
@@ -194,6 +201,8 @@ export interface StrengthSessionItem {
   plannedReps: number | null
   targetVelocityMps: number | null
   velocityLossPct: number | null
+  repsText?: string | null
+  note?: string | null
 }
 
 export interface StrengthSession extends AthleteScoped {
@@ -218,15 +227,59 @@ export interface StrengthSet extends AthleteScoped {
   setNo: number
   loadG: number
   reps: number
+  /**
+   * Mean velocity of every repetition in order (m/s); null = repetition not captured by the sensor.
+   * When present, `meanVelocityMps` and `velocityLossPct` are calculated from it.
+   */
+  repVelocitiesMps?: (number | null)[] | null
   meanVelocityMps: number | null
   peakVelocityMps: number | null
-  /** Velocity loss within the set in percent, as shown by the sensor. */
+  /** Velocity loss within the set in percent: (fastest − last repetition) / fastest. */
   velocityLossPct: number | null
   meanPowerW: number | null
   peakPowerW: number | null
   rpe: number | null
   source: 'manual' | 'import'
   importBatchId: Id | null
+  notes: string | null
+}
+
+// ---------------------------------------------------------------- jump tests
+
+export type JumpType = 'SJ' | 'CMJ' | 'CMJ_ARMS' | 'DJ'
+
+export interface JumpAttempt {
+  /** Jump height from flight time. null = no valid measurement. */
+  heightCm: number | null
+  /** Ground contact time, drop jump only. */
+  contactMs: number | null
+  /** Reactive strength index = height (m) / contact time (s), drop jump only. Taken from the report or calculated. */
+  rsi: number | null
+  heightImpulseCm: number | null
+  maxForceN: number | null
+  relForcePct: number | null
+  /** Marked with a warning in the report. */
+  flagged: boolean
+}
+
+/** Personal best quoted in an imported report, so it counts although the test day itself is not in the app. */
+export interface JumpReportBest {
+  metric: JumpMetric
+  value: number
+  localDate: LocalDate
+}
+
+export type JumpMetric = 'height' | 'contact' | 'rsi'
+
+/** One jump type on one test day. */
+export interface JumpTest extends AthleteScoped {
+  localDate: LocalDate
+  type: JumpType
+  /** Drop height, drop jump only. */
+  boxHeightCm: number | null
+  attempts: JumpAttempt[]
+  reportBests: JumpReportBest[]
+  source: 'manual' | 'pdf'
   notes: string | null
 }
 

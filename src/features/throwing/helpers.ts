@@ -13,6 +13,9 @@ export const techLabel = (s: AppSettings, k: string) => labelFor(s.techniques, k
 export const typeLabel = (s: AppSettings, k: string) => labelFor(s.sessionTypes, k)
 export const tagLabel = (s: AppSettings, k: string) => labelFor(s.techniqueTags, k)
 
+/** Technique and recovery sessions are usually only counted; everything else is measured. */
+export const defaultWithDistance = (type: string) => type !== 'technique' && type !== 'regeneration'
+
 /** Stable categorical colour slot per shot weight (follows the entity, not its rank). */
 export function weightColor(settings: AppSettings, g: number): string {
   const all = [...new Set([...settings.shotWeightsG, g])].sort((a, b) => a - b)

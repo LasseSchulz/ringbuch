@@ -7,7 +7,7 @@ import { useAsyncAction } from '@/hooks/useAsyncAction'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { ConfirmDialog, Dialog } from '@/components/ui/Dialog'
-import { ChipMulti, ChipSelect, ScalePicker, Segmented } from '@/components/ui/Chips'
+import { ChipSelect, ScalePicker, Segmented } from '@/components/ui/Chips'
 import { Field, FieldLabel, Input, Textarea } from '@/components/ui/Form'
 import { Badge, Delta, EmptyState, Stat } from '@/components/ui/misc'
 import { compareWithPrevious, groupThrows, sessionLoad, summarize } from '@/analytics/throwing'
@@ -18,6 +18,7 @@ import { fmtDeltaCm, fmtKg, fmtM, fmtNum, fmtPct } from '@/utils/units'
 import { downloadText } from '@/utils/csv'
 import { throwsToCsv } from '@/services/csvExport'
 import { ENV_LABEL, FEEL_LABEL, QUALITY_LABEL, RPE_LABEL, STATUS_LABEL } from '@/i18n/labels'
+import { FocusPicker } from './FocusPicker'
 import { activeOptions, tagLabel, techLabel, typeLabel, weightColor } from './helpers'
 import { ThrowEditDialog } from './ThrowEditDialog'
 import { axisProps, ChartTooltip, gridProps } from '@/components/charts/chartTheme'
@@ -111,7 +112,7 @@ export function SessionDetail() {
                   {ts.map((t) => (
                     <tr key={t.id} className="border-b border-line last:border-0 hover:bg-surface-2">
                       <td className="num px-4 py-2.5 text-fg-3 sm:px-5">{t.attemptNo}</td>
-                      <td className="num px-2 py-2.5 font-semibold">{t.distanceCm !== null ? `${fmtM(t.distanceCm)} m` : '–'}</td>
+                      <td className="num px-2 py-2.5 font-semibold">{t.distanceCm !== null ? `${fmtM(t.distanceCm)} m` : <span className="font-normal text-fg-3">{t.status === 'valid' ? 'ohne' : '–'}</span>}</td>
                       <td className="px-2 py-2.5"><Badge tone={t.status === 'valid' ? 'success' : t.status === 'foul' ? 'danger' : 'neutral'}>{STATUS_LABEL[t.status]}</Badge>{t.foulReason && <span className="ml-1.5 text-xs text-fg-3">{t.foulReason}</span>}</td>
                       <td className="num px-2 py-2.5">{fmtKg(t.shotWeightG)}</td>
                       <td className="px-2 py-2.5">{techLabel(settings, t.technique)}</td>
@@ -158,14 +159,15 @@ function GroupCard({ session, group, throws }: { session: TrainingSession; group
         subtitle={`${s.valid} gültig von ${s.executed} · Quote ${fmtPct(s.validity)}`}
         action={cmp && <span className="text-xs text-fg-2">{cmp.metric === 'top3' ? 'Top-3' : 'Bester'} vs. Vorher <Delta value={cmp.delta} format={fmtDeltaCm} /></span>}
       />
-      <CardBody className="grid grid-cols-3 gap-4 sm:grid-cols-6">
+      {s.best === null && s.valid > 0 && <CardBody className="text-sm text-fg-2">Nur gezählt, ohne Weiten.</CardBody>}
+      {s.best !== null && <CardBody className="grid grid-cols-3 gap-4 sm:grid-cols-6">
         <Stat label="Bester" value={fmtM(s.best)} />
         <Stat label="Top-3 Ø" value={s.top3 !== null ? fmtM(s.top3) : <span className="text-fg-3" title="Mindestens 3 gültige Stöße nötig">n &lt; 3</span>} />
         <Stat label="Ø" value={fmtM(s.mean)} />
         <Stat label="Median" value={fmtM(s.consistency.median)} />
         <Stat label="Std.-Abw." value={s.consistency.sd !== null ? `${fmtNum(s.consistency.sd)} cm` : '–'} />
         <Stat label="VarK" value={fmtPct(s.consistency.cv, 1)} />
-      </CardBody>
+      </CardBody>}
     </Card>
   )
 }
@@ -285,10 +287,7 @@ function SessionMetaDialog({ session, onClose }: { session: TrainingSession; onC
           <FieldLabel>Trainingsqualität</FieldLabel>
           <ScalePicker ariaLabel="Qualität" min={1} max={5} value={quality} onChange={setQuality} labels={QUALITY_LABEL} />
         </div>
-        <div>
-          <FieldLabel>Technikschwerpunkte</FieldLabel>
-          <ChipMulti size="sm" ariaLabel="Schwerpunkte" options={activeOptions(settings.techniqueTags).map((o) => ({ value: o.key, label: o.label }))} values={focus} onChange={setFocus} />
-        </div>
+        <FocusPicker settings={settings} values={focus} onChange={setFocus} />
         <Field label="Notizen">{(id) => <Textarea id={id} value={notes} onChange={(e) => setNotes(e.target.value)} />}</Field>
       </div>
     </Dialog>

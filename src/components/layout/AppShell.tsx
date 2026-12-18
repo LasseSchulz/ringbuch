@@ -221,7 +221,7 @@ export function MorePage() {
     <div className="mx-auto max-w-lg space-y-6">
       <h1 className="text-xl font-semibold">Mehr</h1>
       <ul className="overflow-hidden rounded-2xl border border-line bg-surface">
-        {[...NAV_MAIN.filter((i) => ['/plan', '/analysen'].includes(i.to)), ...NAV_SYSTEM].map((i) => (
+        {[...NAV_MAIN.filter((i) => ['/plan', '/sprungtests', '/analysen'].includes(i.to)), ...NAV_SYSTEM].map((i) => (
           <li key={i.to} className="border-b border-line last:border-0">
             <Link to={i.to} className="flex h-14 items-center gap-3 px-4 text-sm font-medium hover:bg-surface-2">
               <i.icon size={18} className="text-fg-2" aria-hidden /> {i.label}

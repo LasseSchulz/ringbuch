@@ -42,7 +42,7 @@ export function ThrowEditDialog({ t, settings, onClose }: { t: Throw | null; set
   if (!t) return <Dialog open={false} onClose={onClose} title="" />
 
   const parsed = dist.trim() === '' ? null : parseDistance(dist)
-  const distError = status === 'valid' && dist.trim() === '' ? 'Gültiger Stoß braucht eine Weite.' : parsed && !parsed.ok ? parsed.error : null
+  const distError = parsed && !parsed.ok ? parsed.error : null
   const videoError = video.trim() !== '' && !sanitizeUrl(video) ? 'Nur http(s)-Links sind erlaubt.' : null
 
   const save = () =>
@@ -87,7 +87,7 @@ export function ThrowEditDialog({ t, settings, onClose }: { t: Throw | null; set
       <div className="space-y-5">
         <Segmented ariaLabel="Status" options={[{ value: 'valid', label: 'Gültig' }, { value: 'foul', label: 'Ungültig' }, { value: 'skipped', label: 'Ausgelassen' }]} value={status} onChange={setStatus} />
         {status !== 'skipped' && (
-          <Field label={status === 'foul' ? 'Gemessene Weite (optional)' : 'Weite (m)'} error={distError}>
+          <Field label={status === 'foul' ? 'Gemessene Weite (optional)' : 'Weite (m)'} error={distError} hint="Leer lassen = nur gezählt">
             {(id) => <Input id={id} inputMode="decimal" value={dist} onChange={(e) => setDist(e.target.value)} placeholder="18,42" className="num text-lg" />}
           </Field>
         )}

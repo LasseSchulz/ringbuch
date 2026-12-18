@@ -1,12 +1,12 @@
 import { BACKUP_TABLES, SCHEMA_VERSION, getDb, type BackupTable } from '@/database/db'
 import {
-  BACKUP_FORMAT, athleteSchema, backupSchema, exerciseSchema, looseRecordSchema, planSchema, seasonSchema, sessionSchema, settingsSchema,
+  BACKUP_FORMAT, athleteSchema, backupSchema, exerciseSchema, jumpTestSchema, looseRecordSchema, planSchema, seasonSchema, sessionSchema, settingsSchema,
   strengthSessionSchema, strengthSetSchema, throwSchema,
   type BackupFile,
 } from '@/database/schemas'
 import { nowIso } from '@/utils/id'
 
-export const APP_VERSION = '0.2.2'
+export const APP_VERSION = '0.3.0'
 
 const STRICT: Partial<Record<BackupTable, { safeParse: (v: unknown) => { success: boolean; error?: { issues: { message: string; path: PropertyKey[] }[] } } }>> = {
   settings: settingsSchema,
@@ -18,6 +18,7 @@ const STRICT: Partial<Record<BackupTable, { safeParse: (v: unknown) => { success
   plans: planSchema,
   strengthSessions: strengthSessionSchema,
   strengthSets: strengthSetSchema,
+  jumpTests: jumpTestSchema,
 }
 
 export async function createBackup(): Promise<BackupFile> {

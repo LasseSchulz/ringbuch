@@ -56,6 +56,7 @@ const fileSchema = z.object({
                           targetVelocityMps: z.number().min(0.01).max(5).nullable().optional(),
                           velocityLossPct: z.number().min(0).max(100).nullable().optional(),
                           note: text(200),
+                          repsText: text(40),
                         }),
                       )
                       .max(30)
@@ -200,6 +201,7 @@ export async function importPlanFile(file: PlanFile, athleteId: Id, settings: Ap
           targetVelocityMps: s.targetVelocityMps ?? null,
           velocityLossPct: s.velocityLossPct ?? null,
           note: s.note?.trim() || null,
+          repsText: s.repsText?.trim() || null,
         })),
       }))
       return { weekday, blocks }
@@ -244,6 +246,7 @@ export function exportPlanFile(plans: TrainingPlan[], exercises: Exercise[], set
               targetVelocityMps: s.targetVelocityMps,
               velocityLossPct: s.velocityLossPct,
               note: s.note,
+              repsText: s.repsText,
             })),
           })),
         })),

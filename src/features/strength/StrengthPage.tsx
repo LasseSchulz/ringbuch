@@ -11,9 +11,9 @@ import { Dialog } from '@/components/ui/Dialog'
 import { Field, Input, Select } from '@/components/ui/Form'
 import { Badge, EmptyState, KpiCard, PageHeader } from '@/components/ui/misc'
 import { ChartTooltip, Legend, axisProps, gridProps } from '@/components/charts/chartTheme'
-import { saveExercise, startStrengthSession } from '@/database/strength'
+import { planForDate, saveExercise, startStrengthSession } from '@/database/strength'
 import { EXERCISE_CATEGORY_LABELS } from '@/database/defaults'
-import { exerciseHistory, isExtrapolated, loadAtVelocity, loadInTargetZone, lvProfile, TARGET_ZONE_MPS, targetHitRate, totalVolumeKg, weeklyVolume } from '@/analytics/strength'
+import { exerciseHistory, isExtrapolated, loadAtVelocity, loadInTargetZone, lvProfile, phaseMatrix, setVelocity, TARGET_ZONE_MPS, targetHitRate, totalVolumeKg, weeklyVolume } from '@/analytics/strength'
 import { weekStartsBetween } from '@/analytics/ranges'
 import { addDays, fmtDate, fmtDateShort, startOfIsoWeek } from '@/utils/dates'
 import { fmtLoadKg, fmtMps, fmtNum, parseDecimal } from '@/utils/units'
@@ -118,7 +118,7 @@ const WINDOWS = [
 ] as const
 
 function AnalysisTab() {
-  const { exercises, strengthSets, strengthSessions, today } = useAppData()
+  const { exercises, strengthSets, strengthSessions, today, plans } = useAppData()
   const used = useMemo(() => exercises.filter((e) => strengthSets.some((s) => s.exerciseId === e.id)), [exercises, strengthSets])
   const [exId, setExId] = useState<string>('')
   const [win, setWin] = useState<(typeof WINDOWS)[number]['value']>('56')
@@ -138,6 +138,15 @@ function AnalysisTab() {
   const estimate = profile && vel ? loadAtVelocity(profile, vel) : null
   const zone = !profile && vel ? loadInTargetZone(sets, vel) : null
 
+  // Training phases are always compared over the whole history, independent of the chosen window.
+  const matrix = useMemo(() => {
+    const own = ex ? strengthSets.filter((s) => s.exerciseId === ex.id) : []
+    return phaseMatrix(own, (d) => {
+      const p = planForDate(plans, d)
+      return p ? { key: p.id, label: p.name, startDate: p.startDate } : null
+    })
+  }, [strengthSets, ex, plans])
+
   const weeks = weekStartsBetween(addDays(startOfIsoWeek(today), -11 * 7), today)
   const volume = useMemo(() => weeklyVolume(strengthSets, weeks), [strengthSets, weeks.join()])
 
@@ -145,7 +154,7 @@ function AnalysisTab() {
     return <EmptyState icon={Dumbbell} title="Noch keine Daten" text="Sobald du Sätze erfasst hast, siehst du hier Verlauf und Last-Geschwindigkeits-Profil." />
   }
 
-  const pts = sets.filter((s) => s.meanVelocityMps !== null).map((s) => ({ kg: s.loadG / 1000, v: s.meanVelocityMps as number, date: s.localDate, reps: s.reps }))
+  const pts = sets.filter((s) => setVelocity(s) !== null).map((s) => ({ kg: s.loadG / 1000, v: setVelocity(s) as number, date: s.localDate, reps: s.reps }))
   const line = profile ? [profile.minKg, profile.maxKg].map((kg) => ({ kg, v: profile.intercept + profile.slope * kg })) : []
 
   return (
@@ -171,7 +180,7 @@ function AnalysisTab() {
             value={fmtLoadKg(Math.round(zone.kg * 2) * 500)}
             unit="kg"
             sub={`Mittel aus ${zone.n} Sätzen im Zielbereich`}
-            title="Durchschnittliche Last der Sätze, deren Ø-Geschwindigkeit nahe am Ziel lag"
+            title="Durchschnittliche Last der Sätze, deren Geschwindigkeit nahe am Ziel lag"
           />
         ) : (
           <KpiCard
@@ -197,7 +206,7 @@ function AnalysisTab() {
                     content={({ active, payload }) => {
                       const d = payload?.[0]?.payload as (typeof history)[number] | undefined
                       if (!d) return null
-                      return <ChartTooltip active={active} title={fmtDate(d.localDate)} rows={[{ color: 'var(--series-1)', label: 'Top-Satz', value: `${fmtLoadKg(d.topLoadKg * 1000)} kg` }, { label: 'Ø-Geschw. Top-Satz', value: d.topVelocityMps !== null ? `${fmtMps(d.topVelocityMps)} m/s` : '–' }, { label: 'Sätze', value: d.sets }]} />
+                      return <ChartTooltip active={active} title={fmtDate(d.localDate)} rows={[{ color: 'var(--series-1)', label: 'Top-Satz', value: `${fmtLoadKg(d.topLoadKg * 1000)} kg` }, { label: 'Geschw. Top-Satz', value: d.topVelocityMps !== null ? `${fmtMps(d.topVelocityMps)} m/s` : '–' }, { label: 'Sätze', value: d.sets }]} />
                     }}
                   />
                   <Line dataKey="topLoadKg" stroke="var(--series-1)" strokeWidth={2} dot={{ r: 4, fill: 'var(--series-1)', stroke: 'var(--surface)', strokeWidth: 2 }} isAnimationActive={false} />
@@ -211,7 +220,7 @@ function AnalysisTab() {
         <Card>
           <CardHeader
             title="Last-Geschwindigkeits-Profil"
-            subtitle="Ø-Geschwindigkeit je Satz über dem Gewicht"
+            subtitle="Schnellste Wiederholung je Satz über dem Gewicht (sonst Ø des Satzes)"
             action={
               <Input aria-label="Zielgeschwindigkeit in m/s" inputMode="decimal" className="num h-8 w-28 text-sm" placeholder={lastTarget ? `${fmtMps(lastTarget)} m/s` : 'Ziel m/s'} value={velText} onChange={(e) => setVelText(e.target.value)} />
             }
@@ -233,7 +242,7 @@ function AnalysisTab() {
                         content={({ active, payload }) => {
                           const d = payload?.[0]?.payload as (typeof pts)[number] | undefined
                           if (!d || !('date' in d)) return null
-                          return <ChartTooltip active={active} title={fmtDate(d.date)} rows={[{ color: 'var(--series-1)', label: 'Gewicht', value: `${fmtLoadKg(d.kg * 1000)} kg × ${d.reps}` }, { label: 'Ø-Geschw.', value: `${fmtMps(d.v)} m/s` }]} />
+                          return <ChartTooltip active={active} title={fmtDate(d.date)} rows={[{ color: 'var(--series-1)', label: 'Gewicht', value: `${fmtLoadKg(d.kg * 1000)} kg × ${d.reps}` }, { label: 'Geschwindigkeit', value: `${fmtMps(d.v)} m/s` }]} />
                         }}
                       />
                       <Scatter data={pts} fill="var(--series-1)" isAnimationActive={false} />
@@ -254,6 +263,34 @@ function AnalysisTab() {
           </CardBody>
         </Card>
       </div>
+
+      {matrix.rows.length > 0 && (
+        <Card>
+          <CardHeader title="Gewicht und Geschwindigkeit je Trainingsphase" subtitle={`${ex.name} · schnellste Geschwindigkeit in m/s, gesamter Zeitraum`} />
+          <div className="overflow-x-auto px-2 pb-3">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs text-fg-3">
+                <tr>
+                  <th className="px-3 py-2 font-medium">Gewicht</th>
+                  {matrix.phases.map((p) => <th key={p.key} className="px-3 py-2 text-right font-medium">{p.label}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {matrix.rows.map((r) => (
+                  <tr key={r.loadG} className="num border-t border-line">
+                    <td className="whitespace-nowrap px-3 py-2 font-medium">{fmtLoadKg(r.loadG)} kg</td>
+                    {matrix.phases.map((p) => {
+                      const c = r.cells[p.key]
+                      return <td key={p.key} className="whitespace-nowrap px-3 py-2 text-right">{c ? <>{fmtMps(c.velocity)} <span className="text-xs text-fg-3">({c.sets})</span></> : <span className="text-fg-3">–</span>}</td>
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="px-5 pb-4 text-xs text-fg-3">Phasen sind deine Trainingspläne. In Klammern: Anzahl Sätze. Gleiches Gewicht schneller bewegt heißt: stärker oder frischer.</p>
+        </Card>
+      )}
 
       <Card>
         <CardHeader title="Volumen pro Woche" subtitle="Alle Übungen · Summe Gewicht × Wiederholungen (kg), letzte 12 Wochen" />

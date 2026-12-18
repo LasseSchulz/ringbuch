@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
-import { ChipMulti, ScalePicker } from '@/components/ui/Chips'
+import { ChipSelect, ScalePicker } from '@/components/ui/Chips'
 import { Field, FieldLabel, Input, Textarea } from '@/components/ui/Form'
 import type { AppSettings, Scale5, TrainingSession } from '@/types/entities'
 import { completeSession } from '@/database/repositories'
 import { useAsyncAction } from '@/hooks/useAsyncAction'
+import { FocusPicker } from './FocusPicker'
 import { activeOptions } from './helpers'
 import { QUALITY_LABEL, RPE_LABEL } from '@/i18n/labels'
 import { fmtNum } from '@/utils/units'
@@ -15,11 +16,14 @@ export function FinishDialog({ open, session, settings, onClose, onDone }: { ope
   const [duration, setDuration] = useState('')
   const [rpe, setRpe] = useState<number | null>(session.rpe)
   const [quality, setQuality] = useState<number | null>(session.quality)
+  const [type, setType] = useState(session.type)
   const [focus, setFocus] = useState<string[]>(session.focusTags)
   const [notes, setNotes] = useState(session.notes ?? '')
 
   useEffect(() => {
     if (!open) return
+    setFocus(session.focusTags)
+    setType(session.type)
     const mins = Math.round((Date.now() - new Date(session.startedAt).getTime()) / 60000)
     setDuration(session.durationMin !== null ? String(session.durationMin) : mins > 0 && mins <= 600 ? String(mins) : '')
   }, [open, session])
@@ -42,7 +46,7 @@ export function FinishDialog({ open, session, settings, onClose, onDone }: { ope
             disabled={busy || !!durError}
             onClick={() =>
               run(async () => {
-                await completeSession(session.id, { durationMin: dur, rpe, quality: quality as Scale5 | null, focusTags: focus, notes })
+                await completeSession(session.id, { durationMin: dur, rpe, quality: quality as Scale5 | null, focusTags: focus, type, notes })
                 onDone()
               }, 'Einheit gespeichert')
             }
@@ -66,9 +70,10 @@ export function FinishDialog({ open, session, settings, onClose, onDone }: { ope
           <ScalePicker ariaLabel="Trainingsqualität" min={1} max={5} value={quality} onChange={setQuality} labels={QUALITY_LABEL} />
         </div>
         <div>
-          <FieldLabel>Technikschwerpunkte</FieldLabel>
-          <ChipMulti size="sm" ariaLabel="Technikschwerpunkte" options={activeOptions(settings.techniqueTags).map((o) => ({ value: o.key, label: o.label }))} values={focus} onChange={setFocus} />
+          <FieldLabel>Trainingsart</FieldLabel>
+          <ChipSelect size="sm" ariaLabel="Trainingsart" options={activeOptions(settings.sessionTypes, type).map((o) => ({ value: o.key, label: o.label }))} value={type} onChange={setType} />
         </div>
+        <FocusPicker settings={settings} values={focus} onChange={setFocus} />
         <Field label="Notizen">{(id) => <Textarea id={id} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Was lief gut, woran arbeiten?" />}</Field>
       </div>
     </Dialog>

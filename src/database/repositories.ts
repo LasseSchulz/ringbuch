@@ -79,6 +79,7 @@ export interface StartSessionInput {
   technique: string
   location?: string | null
   focusTags?: string[]
+  withDistance?: boolean
   timeZone: string
   at?: Date
   planRef?: PlanRef | null
@@ -102,6 +103,7 @@ export async function startSession(input: StartSessionInput): Promise<TrainingSe
     weather: null,
     surface: null,
     focusTags: input.focusTags ?? [],
+    withDistance: input.withDistance ?? true,
     quality: null,
     rpe: null,
     notes: null,
@@ -143,7 +145,7 @@ export async function updateSession(id: Id, patch: SessionPatch): Promise<Traini
 
 export async function completeSession(
   id: Id,
-  input: { durationMin: number | null; rpe: number | null; quality: Scale5 | null; focusTags: string[]; notes: string | null; endedAt?: Date },
+  input: { durationMin: number | null; rpe: number | null; quality: Scale5 | null; focusTags: string[]; notes: string | null; type?: string; endedAt?: Date },
 ): Promise<TrainingSession> {
   return updateSession(id, {
     status: 'completed',
@@ -152,6 +154,7 @@ export async function completeSession(
     rpe: input.rpe,
     quality: input.quality,
     focusTags: input.focusTags,
+    ...(input.type ? { type: input.type } : {}),
     notes: input.notes?.trim() || null,
   })
 }
@@ -182,6 +185,8 @@ export interface AddThrowInput {
   shotWeightG: number
   technique: string
   foulReason?: string | null
+  /** Counted throws without distance are identical by nature, so the double-tap check is skipped. */
+  allowRepeat?: boolean
   at?: Date
 }
 
@@ -200,6 +205,7 @@ export async function addThrow(input: AddThrowInput): Promise<Throw> {
     const at = input.at ?? new Date()
     if (
       last &&
+      !input.allowRepeat &&
       last.distanceCm === input.distanceCm &&
       last.status === input.status &&
       last.shotWeightG === input.shotWeightG &&
@@ -269,4 +275,20 @@ export async function undoLastThrow(sessionId: Id): Promise<Throw | undefined> {
 
 export async function setSessionDefaults(sessionId: Id, shotWeightG: number, technique: string): Promise<void> {
   await getDb().sessions.update(sessionId, { lastShotWeightG: shotWeightG, lastTechnique: technique, updatedAt: nowIso() })
+}
+
+/** Adds a technique focus tag (or re-activates an existing one with the same name) and returns its key. */
+export async function addTechniqueTag(label: string): Promise<string> {
+  const name = label.trim().slice(0, 60)
+  if (!name) throw new ValidationError('Bitte einen Schwerpunkt eingeben')
+  const { techniqueTags } = await getSettings()
+  const norm = (s: string) => s.trim().toLocaleLowerCase('de-DE')
+  const hit = techniqueTags.find((t) => norm(t.label) === norm(name))
+  if (hit) {
+    if (hit.archived) await updateSettings({ techniqueTags: techniqueTags.map((t) => (t.key === hit.key ? { ...t, archived: false } : t)) })
+    return hit.key
+  }
+  const key = `tag_${newId()}`
+  await updateSettings({ techniqueTags: [...techniqueTags, { key, label: name, builtin: false }] })
+  return key
 }

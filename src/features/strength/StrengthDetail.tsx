@@ -8,13 +8,14 @@ import { Card, CardHeader } from '@/components/ui/Card'
 import { ConfirmDialog } from '@/components/ui/Dialog'
 import { EmptyState, KpiCard, PageHeader } from '@/components/ui/misc'
 import { deleteStrengthSession, reopenStrengthSession, startStrengthSession } from '@/database/strength'
-import { targetHitRate, totalVolumeKg, velocityLossStatus, velocityStatus } from '@/analytics/strength'
+import { targetHitRate, totalVolumeKg } from '@/analytics/strength'
 import { sessionLoad } from '@/analytics/throwing'
 import { fmtDateLong } from '@/utils/dates'
 import { fmtLoadKg, fmtMps, fmtNum } from '@/utils/units'
 import { cn } from '@/utils/cn'
 import type { StrengthSet } from '@/types/entities'
 import { WEEKDAY_LABEL, exerciseName, fmtTargets } from '@/features/plan/format'
+import { fastest, feedbackFor, fmtLoss, fmtReps } from './feedback'
 import { SetEditDialog } from './SetEditDialog'
 import { StrengthFinishDialog } from './StrengthFinishDialog'
 
@@ -77,7 +78,7 @@ export function StrengthDetail() {
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         <KpiCard label="Sätze" value={sets.length} />
         <KpiCard label="Volumen" value={fmtNum(totalVolumeKg(sets))} unit="kg" title="Summe Gewicht × Wiederholungen" />
-        <KpiCard label="Ziel-Geschw. erreicht" value={hit.measured ? `${hit.hit}/${hit.measured}` : '–'} sub={hit.measured ? 'Sätze mit Messwert' : 'keine Ziele/Messwerte'} />
+        <KpiCard label="Arbeitssätze im Ziel" value={hit.measured ? `${hit.hit}/${hit.measured}` : '–'} sub={hit.measured ? 'ohne leichtere Steigerungssätze' : 'keine Ziele/Messwerte'} />
         <KpiCard label="Belastung (sRPE)" value={load === null ? '–' : fmtNum(load)} sub={load === null ? 'RPE oder Dauer fehlt' : `RPE ${session.rpe} × ${session.durationMin} min`} />
       </div>
 
@@ -90,7 +91,7 @@ export function StrengthDetail() {
             <Card key={eid}>
               <CardHeader
                 title={exerciseName(exercises, eid)}
-                subtitle={item?.plannedSets ? `Plan ${item.plannedSets}×${item.plannedReps}${targets ? ` · ${targets}` : ''} · ${es.length} Sätze erfasst` : `${es.length} Sätze`}
+                subtitle={item?.plannedSets ? `Plan ${item.plannedSets}×${item.repsText ?? item.plannedReps}${targets ? ` · ${targets}` : ''} · ${es.length} Sätze erfasst` : `${es.length} Sätze`}
               />
               {es.length === 0 ? (
                 <p className="px-5 pb-5 text-sm text-fg-3">Keine Sätze erfasst.</p>
@@ -102,24 +103,25 @@ export function StrengthDetail() {
                         <th className="px-3 py-2 font-medium">Satz</th>
                         <th className="px-3 py-2 text-right font-medium">Gewicht</th>
                         <th className="px-3 py-2 text-right font-medium">Wdh.</th>
+                        <th className="px-3 py-2 text-right font-medium">Schnellste</th>
                         <th className="px-3 py-2 text-right font-medium">Ø m/s</th>
                         <th className="px-3 py-2 text-right font-medium">VL</th>
+                        <th className="px-3 py-2 font-medium">Einschätzung</th>
                         <th className="px-3 py-2 font-medium">Notiz</th>
                       </tr>
                     </thead>
                     <tbody>
                       {es.map((s) => {
-                        const v = velocityStatus(s, item?.targetVelocityMps ?? null)
-                        const l = velocityLossStatus(s, item?.velocityLossPct ?? null)
+                        const fb = feedbackFor(s, item ?? null)
                         return (
                           <tr key={s.id} onClick={() => setEditing(s)} className="num cursor-pointer border-t border-line hover:bg-surface-2">
                             <td className="px-3 py-2 text-fg-2">{s.setNo}</td>
                             <td className="px-3 py-2 text-right font-medium">{fmtLoadKg(s.loadG)} kg</td>
                             <td className="px-3 py-2 text-right">{s.reps}</td>
-                            <td className={cn('px-3 py-2 text-right', v === 'hit' && 'text-success', v === 'below' && 'text-warning')}>
-                              {fmtMps(s.meanVelocityMps)}{v === 'hit' ? ' ✓' : v === 'below' ? ' ↓' : ''}
-                            </td>
-                            <td className={cn('px-3 py-2 text-right', l === 'over' && 'text-warning')}>{s.velocityLossPct !== null ? `${s.velocityLossPct.toLocaleString('de-DE')} %` : '–'}</td>
+                            <td className="px-3 py-2 text-right" title={s.repVelocitiesMps ? fmtReps(s.repVelocitiesMps) : undefined}>{fmtMps(fastest(s))}</td>
+                            <td className="px-3 py-2 text-right">{fmtMps(s.meanVelocityMps)}</td>
+                            <td className="whitespace-nowrap px-3 py-2 text-right">{fmtLoss(s.velocityLossPct)}</td>
+                            <td className={cn('whitespace-nowrap px-3 py-2', fb?.cls)} title={fb?.text}>{fb ? `${fb.mark} ${fb.label}` : '–'}</td>
                             <td className="max-w-[16rem] truncate px-3 py-2 text-fg-2">{s.notes}</td>
                           </tr>
                         )

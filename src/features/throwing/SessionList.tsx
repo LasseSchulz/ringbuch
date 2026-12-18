@@ -206,14 +206,15 @@ export function SessionRow({ s, throws, selecting, selected, onToggle }: { s: Tr
           {s.durationMin !== null && ` · ${s.durationMin} min`}
           {s.rpe !== null && ` · RPE ${s.rpe}`}
         </div>
+        {s.focusTags.length > 0 && <div className="mt-0.5 truncate text-xs text-fg-3">{s.focusTags.map((k) => tagLabel(settings, k)).join(', ')}</div>}
       </div>
       <div className="hidden text-right sm:block">
         <div className="text-[10px] uppercase text-fg-3">Top-3 {main ? fmtKg(main) : ''}</div>
         <div className="num text-sm font-semibold">{fmtM(mainSum.top3)}</div>
       </div>
       <div className="w-20 text-right">
-        <div className="text-[10px] uppercase text-fg-3">Bester</div>
-        <div className="num text-base font-semibold">{fmtM(mainSum.best)}</div>
+        <div className="text-[10px] uppercase text-fg-3">{all.best === null && all.valid > 0 ? 'Stöße' : 'Bester'}</div>
+        <div className="num text-base font-semibold">{all.best === null && all.valid > 0 ? all.executed : fmtM(mainSum.best)}</div>
       </div>
       <div className="hidden w-28 whitespace-nowrap text-right md:block">
         <div className="text-[10px] uppercase text-fg-3">Versuche</div>

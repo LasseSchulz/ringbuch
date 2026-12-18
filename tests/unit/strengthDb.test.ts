@@ -154,7 +154,7 @@ describe('backup and migration', () => {
     const { s, ex } = await setup()
     await addStrengthSet({ sessionId: s.id, exerciseId: ex.id, loadG: 80000, reps: 3, meanVelocityMps: 1.2, velocityLossPct: 10 })
     const backup = await createBackup()
-    expect(backup.schemaVersion).toBe(2)
+    expect(backup.schemaVersion).toBe(3)
     await getDb().strengthSets.clear()
     const an = await analyzeBackup(JSON.stringify(backup))
     expect(an.ok).toBe(true)
@@ -179,10 +179,33 @@ describe('backup and migration', () => {
     v1.close()
     const db = new RingbuchDB(name)
     await db.open()
-    expect(db.verno).toBe(2)
+    expect(db.verno).toBe(3)
     expect(await db.athletes.get('a1')).toMatchObject({ name: 'Alt' })
     expect(await db.throws.count()).toBe(1)
     expect(await db.plans.count()).toBe(0)
+    await db.delete()
+  })
+  it('upgrades a version-2 database and accepts a schema-2 backup', async () => {
+    const { s, ex } = await setup()
+    await addStrengthSet({ sessionId: s.id, exerciseId: ex.id, loadG: 80000, reps: 3, meanVelocityMps: 1.2, velocityLossPct: 10 })
+    const b = await createBackup()
+    const set = { ...(b.tables.strengthSets![0] as Record<string, unknown>) }
+    delete set.repVelocitiesMps
+    const tables: Record<string, unknown[]> = { ...b.tables, strengthSets: [set] } as never
+    delete tables.jumpTests
+    expect((await analyzeBackup(JSON.stringify({ ...b, schemaVersion: 2, tables }))).ok).toBe(true)
+
+    const name = `migrate2-${counter}`
+    const v2 = new Dexie(name)
+    v2.version(2).stores({ strengthSets: 'id, athleteId, sessionId, exerciseId, localDate', sessions: 'id' })
+    await v2.open()
+    await v2.table('strengthSets').add(set)
+    v2.close()
+    const db = new RingbuchDB(name)
+    await db.open()
+    expect(db.verno).toBe(3)
+    expect(await db.strengthSets.toArray()).toEqual([set])
+    expect(await db.jumpTests.count()).toBe(0)
     await db.delete()
   })
 })

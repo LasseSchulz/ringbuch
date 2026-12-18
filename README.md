@@ -9,12 +9,16 @@ ausschließlich lokal (IndexedDB). Kein Konto, keine Cloud, keine Tracker.
 **Stand:** Phase 1 (Stoßtraining, Live-Modus, Historie, Dashboard, Analysen-Basis, Backup/Export, Offline).
 Details: [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
-## Funktionen (Stand 0.2.1)
+## Funktionen (Stand 0.3.0)
 
 - Stoßtraining mit Live-Eingabe am Ring, Historie, Dashboard, Analysen
 - Trainingsplan als Wochenvorlage, „Heute laut Plan“, Import aus Trainer-PDF (Wochentabelle, wird nur lokal gelesen) oder Plandatei (`.json`)
 - Kraftraum: Sätze mit Gewicht, Wiederholungen und Enode-Werten (Ø m/s, Geschwindigkeitsverlust)
   von Hand erfassen, Ziel-Check, Top-Satz-Verlauf, Last-Geschwindigkeits-Profil, Volumen
+- Geschwindigkeit pro Wiederholung mit automatischem Verlust und Einschätzung je Satz, Gewicht × Trainingsphase
+- Technikeinheiten ohne Weiten (nur zählen) und Technikschwerpunkte für jede Einheit
+- Sprungtests (Squat Jump, Drop Jump, CMJ) von Hand oder aus dem PDF-Bericht, mit Verlauf und Bestleistungen
+- Spezielle Kraft aus einer Excel-Datei in die vorhandenen Wochenpläne übernehmen
 - Backup/Restore, CSV-Export, offline, installierbar
 
 Hinweis Enode: Es gibt keine öffentliche Enode-API und keinen dokumentierten Export für

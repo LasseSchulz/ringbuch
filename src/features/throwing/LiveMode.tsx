@@ -1,19 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Check, Delete, Flag, Undo2, X, SkipForward } from 'lucide-react'
+import { ArrowLeft, Check, Crosshair, Delete, Flag, Plus, Undo2, X, SkipForward } from 'lucide-react'
 import { useAppData } from '@/hooks/useAppData'
 import { useToast } from '@/components/ui/Toast'
 import { Button } from '@/components/ui/Button'
 import { ChipSelect } from '@/components/ui/Chips'
 import { Delta, EmptyState } from '@/components/ui/misc'
-import { addThrow, DuplicateThrowError, setSessionDefaults, undoLastThrow, updateThrow } from '@/database/repositories'
+import { addThrow, DuplicateThrowError, setSessionDefaults, undoLastThrow, updateSession, updateThrow } from '@/database/repositories'
 import { getDb } from '@/database/db'
 import { compareWithPrevious, summarize } from '@/analytics/throwing'
 import { fmtDeltaCm, fmtKg, fmtM, fmtPct, parseDistance } from '@/utils/units'
 import { fmtDate } from '@/utils/dates'
 import { cn } from '@/utils/cn'
 import type { Throw } from '@/types/entities'
-import { activeOptions, techLabel, typeLabel, weightOptions } from './helpers'
+import { Dialog } from '@/components/ui/Dialog'
+import { FocusPicker } from './FocusPicker'
+import { activeOptions, tagLabel, techLabel, typeLabel, weightOptions } from './helpers'
 import { ThrowEditDialog } from './ThrowEditDialog'
 import { FinishDialog } from './FinishDialog'
 import { COMPETITION_TYPE_KEY } from '@/database/defaults'
@@ -40,6 +42,7 @@ export function LiveMode() {
   const { sessions, throws, settings, today, plans } = useAppData()
   const toast = useToast()
   const session = sessions.find((s) => s.id === id)
+  const measured = session?.withDistance !== false
   const sessionThrows = useMemo(() => throws.filter((t) => t.sessionId === id).sort((a, b) => a.attemptNo - b.attemptNo), [throws, id])
 
   const [input, setInputState] = useState('')
@@ -56,6 +59,7 @@ export function LiveMode() {
   const [flash, setFlash] = useState<'valid' | 'foul' | null>(null)
   const [reasonFor, setReasonFor] = useState<Throw | null>(null)
   const [editing, setEditing] = useState<Throw | null>(null)
+  const [choosingFocus, setChoosingFocus] = useState(false)
   const [finishing, setFinishing] = useState(false)
   const savingRef = useRef(false)
   const stripRef = useRef<HTMLDivElement>(null)
@@ -108,14 +112,14 @@ export function LiveMode() {
       if (!session || weight === null || tech === null || savingRef.current) return
       const input = inputRef.current
       let distanceCm: number | null = null
-      if (status !== 'skipped' && input.trim() !== '') {
+      if (measured && status !== 'skipped' && input.trim() !== '') {
         const p = parseDistance(input)
         if (!p.ok) {
           setError(p.error)
           return
         }
         distanceCm = p.cm
-      } else if (status === 'valid') {
+      } else if (status === 'valid' && measured) {
         setError('Bitte eine Weite eingeben.')
         return
       }
@@ -124,7 +128,7 @@ export function LiveMode() {
       // Clear optimistically so the next attempt can be typed while saving; restore on failure.
       setInput('')
       try {
-        const t = await addThrow({ sessionId: session.id, status, distanceCm, shotWeightG: weight, technique: tech })
+        const t = await addThrow({ sessionId: session.id, status, distanceCm, shotWeightG: weight, technique: tech, allowRepeat: !measured })
         setError(null)
         setFlash(status === 'skipped' ? null : status)
         setTimeout(() => setFlash(null), 450)
@@ -139,7 +143,29 @@ export function LiveMode() {
         setSaving(false)
       }
     },
-    [session, weight, tech, toast, setInput],
+    [session, weight, tech, toast, setInput, measured],
+  )
+
+  /** Counts n throws without distance. */
+  const saveSeries = useCallback(
+    async (n: number) => {
+      if (!session || weight === null || tech === null || savingRef.current) return
+      savingRef.current = true
+      setSaving(true)
+      setReasonFor(null)
+      try {
+        for (let i = 0; i < n; i++) await addThrow({ sessionId: session.id, status: 'valid', distanceCm: null, shotWeightG: weight, technique: tech, allowRepeat: true })
+        setFlash('valid')
+        setTimeout(() => setFlash(null), 450)
+        navigator.vibrate?.(15)
+      } catch (e) {
+        toast.show(e instanceof Error ? e.message : 'Speichern fehlgeschlagen', { tone: 'error' })
+      } finally {
+        savingRef.current = false
+        setSaving(false)
+      }
+    },
+    [session, weight, tech, toast],
   )
 
   const undo = useCallback(async () => {
@@ -168,8 +194,12 @@ export function LiveMode() {
   // Physical keyboard support (tablet/desktop).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (editing || finishing || (e.target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName))) return
-      if (/^\d$/.test(e.key)) press(e.key)
+      if (editing || finishing || choosingFocus || (e.target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName))) return
+      if (!measured) {
+        if (e.key !== 'Enter') return
+        if (e.shiftKey) void save('foul')
+        else void saveSeries(1)
+      } else if (/^\d$/.test(e.key)) press(e.key)
       else if (e.key === ',' || e.key === '.') press(',')
       else if (e.key === 'Backspace') press('del')
       else if (e.key === 'Enter') {
@@ -180,7 +210,7 @@ export function LiveMode() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [press, save, editing, finishing])
+  }, [press, save, saveSeries, measured, editing, finishing, choosingFocus])
 
   if (!session) {
     return (
@@ -199,6 +229,8 @@ export function LiveMode() {
     void setSessionDefaults(session.id, weight ?? session.lastShotWeightG, t)
   }
 
+  const plannedHere = planned.find((i) => i.shotWeightG === weight && i.technique === tech)
+  const seriesSize = plannedHere && plannedHere.reps > 1 ? plannedHere.reps : 5
   const isCompetition = session.type === COMPETITION_TYPE_KEY
   const display = input === '' ? '0,00' : input
 
@@ -229,6 +261,7 @@ export function LiveMode() {
               <span className="font-medium text-fg">{weight !== null && fmtKg(weight)} · {tech && techLabel(settings, tech)}</span>
               <span className="num">{sum.valid}/{sum.executed} gültig · {fmtPct(sum.validity)}</span>
             </div>
+            {(measured || sum.best !== null) && <>
             <div className="grid grid-cols-4 gap-2 text-center">
               {[
                 ['Letzter', lastThrow && lastThrow.shotWeightG === weight && lastThrow.technique === tech ? (lastThrow.status === 'valid' ? fmtM(lastThrow.distanceCm) : 'X') : '–'],
@@ -254,6 +287,7 @@ export function LiveMode() {
                 <span>Noch keine vergleichbare frühere Einheit</span>
               )}
             </div>
+            </>}
           </div>
 
           {planned.length > 0 && (
@@ -277,9 +311,9 @@ export function LiveMode() {
 
           {/* attempt strip */}
           <div ref={stripRef} className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 sm:-mx-4 sm:px-4 lg:mx-0 lg:flex-wrap lg:px-0" aria-label="Versuche – antippen zum Bearbeiten">
-            {sessionThrows.length === 0 && <p className="py-2 text-xs text-fg-3">Noch keine Versuche. Weite eingeben und speichern.</p>}
+            {sessionThrows.length === 0 && <p className="py-2 text-xs text-fg-3">Noch keine Versuche. {measured ? 'Weite eingeben und speichern.' : 'Jeden Stoß antippen oder ganze Serien zählen.'}</p>}
             {sessionThrows.map((t) => {
-              const isBest = t.status === 'valid' && t.distanceCm === sum.best && t.shotWeightG === weight && t.technique === tech
+              const isBest = t.status === 'valid' && t.distanceCm !== null && t.distanceCm === sum.best && t.shotWeightG === weight && t.technique === tech
               return (
                 <button
                   key={t.id}
@@ -290,16 +324,21 @@ export function LiveMode() {
                     isBest && 'border-accent',
                     (t.shotWeightG !== weight || t.technique !== tech) && 'opacity-55',
                   )}
-                  aria-label={`Versuch ${t.attemptNo}: ${t.status === 'valid' ? fmtM(t.distanceCm) + ' m' : t.status === 'foul' ? 'ungültig' : 'ausgelassen'}, ${fmtKg(t.shotWeightG)}`}
+                  aria-label={`Versuch ${t.attemptNo}: ${t.status === 'valid' ? (t.distanceCm === null ? 'ohne Weite' : fmtM(t.distanceCm) + ' m') : t.status === 'foul' ? 'ungültig' : 'ausgelassen'}, ${fmtKg(t.shotWeightG)}`}
                 >
                   <span className="text-[10px] text-fg-3">#{t.attemptNo}{t.shotWeightG !== weight && ` · ${fmtKg(t.shotWeightG)}`}</span>
                   <span className={cn('font-semibold', t.status !== 'valid' && 'text-danger')}>
-                    {t.status === 'valid' ? fmtM(t.distanceCm) : t.status === 'foul' ? (t.distanceCm ? `X ${fmtM(t.distanceCm)}` : 'X') : '–'}
+                    {t.status === 'valid' ? (t.distanceCm === null ? '✓' : fmtM(t.distanceCm)) : t.status === 'foul' ? (t.distanceCm ? `X ${fmtM(t.distanceCm)}` : 'X') : '–'}
                   </span>
                 </button>
               )
             })}
           </div>
+
+          <button onClick={() => setChoosingFocus(true)} className="flex w-full items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-left text-xs hover:bg-surface-2">
+            <Crosshair size={14} className="shrink-0 text-accent" aria-hidden />
+            <span className="min-w-0 flex-1 truncate">{session.focusTags.length ? session.focusTags.map((k) => tagLabel(settings, k)).join(', ') : <span className="text-fg-2">Technikschwerpunkte wählen</span>}</span>
+          </button>
 
           {reasonFor && (
             <div className="animate-pop rounded-xl border border-line bg-surface-2 p-2.5">
@@ -326,6 +365,8 @@ export function LiveMode() {
             <ChipSelect scroll size="sm" ariaLabel="Kugelgewicht" options={weightOptions(settings, weight ?? undefined)} value={weight} onChange={changeWeight} />
             <ChipSelect scroll size="sm" ariaLabel="Technik" options={activeOptions(settings.techniques, tech ?? undefined).map((o) => ({ value: o.key, label: o.label }))} value={tech} onChange={changeTech} />
           </div>
+          {measured ? (
+            <>
           <div
             className={cn(
               'flex h-20 shrink-0 items-center justify-between rounded-2xl border bg-surface px-5 transition-colors',
@@ -351,15 +392,25 @@ export function LiveMode() {
               </button>
             ))}
           </div>
+            </>
+          ) : (
+            <div className={cn('flex items-center gap-4 rounded-2xl border bg-surface px-5 py-4 transition-colors', flash === 'valid' ? 'border-success bg-success-soft' : flash === 'foul' ? 'border-danger bg-danger-soft' : 'border-line')}>
+              <output aria-live="polite" aria-label="Gezählte Stöße" className="num text-5xl font-semibold tracking-tight">{sum.executed}</output>
+              <span className="text-sm text-fg-2">Stöße mit {weight !== null && fmtKg(weight)} · {tech && techLabel(settings, tech)}</span>
+            </div>
+          )}
 
           <div className="grid grid-cols-[1fr_2fr] gap-2">
             <Button variant="danger-outline" size="xl" className="h-[clamp(52px,8dvh,72px)]" disabled={saving} onClick={() => save('foul')}>
               <X size={22} /> Ungültig
             </Button>
-            <Button variant="primary" size="xl" className="h-[clamp(52px,8dvh,72px)]" disabled={saving} onClick={() => save('valid')}>
-              <Check size={24} /> Speichern
+            <Button variant="primary" size="xl" className="h-[clamp(52px,8dvh,72px)]" disabled={saving} onClick={() => (measured ? save('valid') : saveSeries(1))}>
+              {measured ? <><Check size={24} /> Speichern</> : <><Plus size={24} /> 1 Stoß</>}
             </Button>
           </div>
+          {!measured && (
+            <Button size="lg" disabled={saving} onClick={() => saveSeries(seriesSize)}><Plus size={18} /> Serie mit {seriesSize} Stößen</Button>
+          )}
           <div className="flex items-center justify-between">
             <Button variant="ghost" size="sm" disabled={!lastThrow} onClick={undo}>
               <Undo2 size={15} /> Letzten rückgängig
@@ -369,12 +420,20 @@ export function LiveMode() {
                 <SkipForward size={15} /> Auslassen
               </Button>
             )}
-            <span className="hidden text-[11px] text-fg-3 lg:block">Enter = gültig · Shift+Enter = ungültig</span>
+            {!isCompetition && (
+              <Button variant="ghost" size="sm" onClick={() => { setInput(''); setError(null); void updateSession(session.id, { withDistance: !measured }) }}>
+                {measured ? 'Nur zählen' : 'Weiten eintragen'}
+              </Button>
+            )}
+            <span className="hidden text-[11px] text-fg-3 lg:block">Enter = {measured ? 'gültig' : '1 Stoß'} · Shift+Enter = ungültig</span>
           </div>
         </section>
       </div>
 
       <ThrowEditDialog t={editing} settings={settings} onClose={() => setEditing(null)} />
+      <Dialog open={choosingFocus} onClose={() => setChoosingFocus(false)} title="Woran arbeitest du?" footer={<Button variant="primary" onClick={() => setChoosingFocus(false)}>Fertig</Button>}>
+        <FocusPicker settings={settings} values={session.focusTags} onChange={(v) => void updateSession(session.id, { focusTags: v })} />
+      </Dialog>
       <FinishDialog open={finishing} session={session} settings={settings} onClose={() => setFinishing(false)} onDone={() => navigate(`/training/${session.id}`, { replace: true })} />
     </div>
   )

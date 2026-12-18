@@ -191,10 +191,11 @@ function Editor({ stored }: { stored: TrainingPlan }) {
                     </Select>
                     <IntInput label="Sätze" value={s.sets} onChange={(v) => setBlock(b.id, (x) => ({ ...x, strengthItems: x.strengthItems.map((y) => (y.id === s.id ? { ...y, sets: v } : y)) }))} />
                     <span className="text-fg-3">×</span>
-                    <IntInput label="Wdh." value={s.reps} onChange={(v) => setBlock(b.id, (x) => ({ ...x, strengthItems: x.strengthItems.map((y) => (y.id === s.id ? { ...y, reps: v } : y)) }))} />
+                    <IntInput label="Wdh." value={s.reps} onChange={(v) => setBlock(b.id, (x) => ({ ...x, strengthItems: x.strengthItems.map((y) => (y.id === s.id ? { ...y, reps: v, repsText: null } : y)) }))} />
                     <DecimalInput label="Ziel m/s" max={5} value={s.targetVelocityMps} onChange={(v) => setBlock(b.id, (x) => ({ ...x, strengthItems: x.strengthItems.map((y) => (y.id === s.id ? { ...y, targetVelocityMps: v } : y)) }))} />
                     <DecimalInput label="VL %" max={100} value={s.velocityLossPct} onChange={(v) => setBlock(b.id, (x) => ({ ...x, strengthItems: x.strengthItems.map((y) => (y.id === s.id ? { ...y, velocityLossPct: v } : y)) }))} />
                     <Button variant="ghost" size="icon" aria-label="Zeile löschen" onClick={() => setBlock(b.id, (x) => ({ ...x, strengthItems: x.strengthItems.filter((y) => y.id !== s.id) }))}><X size={16} /></Button>
+                    {(s.repsText || s.note) && <p className="w-full text-xs text-fg-2">{[s.repsText && `Wdh. laut Plan: ${s.repsText}`, s.note].filter(Boolean).join(' · ')}</p>}
                   </div>
                 ))}
                 <Button size="sm" disabled={activeEx.length === 0 && !athlete} onClick={() => (activeEx.length ? setBlock(b.id, (x) => ({ ...x, strengthItems: [...x.strengthItems, { id: newId(), exerciseId: activeEx[0].id, sets: 4, reps: 3, targetVelocityMps: null, velocityLossPct: null, note: null }] })) : setPicker({ blockId: b.id, itemId: null }))}>

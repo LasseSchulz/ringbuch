@@ -8,11 +8,12 @@ import { useAsyncAction } from '@/hooks/useAsyncAction'
 import { startSession } from '@/database/repositories'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
-import { ChipMulti, ChipSelect, Segmented } from '@/components/ui/Chips'
+import { ChipSelect, Segmented } from '@/components/ui/Chips'
 import { Field, FieldLabel, Input } from '@/components/ui/Form'
 import { PageHeader } from '@/components/ui/misc'
 import type { Environment } from '@/types/entities'
-import { activeOptions, typeLabel, weightOptions, techLabel } from './helpers'
+import { FocusPicker } from './FocusPicker'
+import { activeOptions, defaultWithDistance, typeLabel, weightOptions, techLabel } from './helpers'
 import { fmtDate, fmtTime } from '@/utils/dates'
 import { fmtKg } from '@/utils/units'
 
@@ -41,7 +42,10 @@ export function StartSession() {
   }, [plans, planRef])
   const planName = planRef ? plans.find((x) => x.id === planRef.planId)?.name : null
 
-  const [type, setType] = useState(template?.type ?? 'technique')
+  const [type, setType] = useState(template?.type ?? 'distance')
+  // null = follow the session type until the athlete decides
+  const [measure, setMeasure] = useState<boolean | null>(params.get('from') ? template?.withDistance ?? null : null)
+  const withDistance = measure ?? defaultWithDistance(type)
   const [env, setEnv] = useState<Environment>(template?.environment ?? 'outdoor')
   const [weight, setWeight] = useState(plannedFirst?.shotWeightG ?? template?.lastShotWeightG ?? settings.competitionShotWeightG)
   const [tech, setTech] = useState(plannedFirst?.technique ?? template?.lastTechnique ?? activeOptions(settings.techniques)[0]?.key ?? 'rotation')
@@ -60,7 +64,7 @@ export function StartSession() {
         at = new Date(`${date}T${time || '12:00'}:00`)
         if (Number.isNaN(at.getTime())) throw new Error('Ungültiges Datum')
       }
-      const s = await startSession({ athleteId: athlete.id, type, environment: env, shotWeightG: weight, technique: tech, location, focusTags: focus, timeZone: settings.timeZone, at, planRef })
+      const s = await startSession({ athleteId: athlete.id, type, environment: env, shotWeightG: weight, technique: tech, location, focusTags: focus, withDistance, timeZone: settings.timeZone, at, planRef })
       navigate(`/live/${s.id}`)
     })
 
@@ -100,7 +104,11 @@ export function StartSession() {
       <Card className="space-y-6 p-5">
         <div>
           <FieldLabel>Trainingsart</FieldLabel>
-          <ChipSelect ariaLabel="Trainingsart" options={activeOptions(settings.sessionTypes, type).map((o) => ({ value: o.key, label: o.label }))} value={type} onChange={setType} />
+          <ChipSelect ariaLabel="Trainingsart" options={activeOptions(settings.sessionTypes, type).map((o) => ({ value: o.key, label: o.label }))} value={type} onChange={(t) => { setType(t); setMeasure(null) }} />
+        </div>
+        <div>
+          <FieldLabel>Weiten</FieldLabel>
+          <Segmented ariaLabel="Weiten" options={[{ value: 'yes', label: 'Weiten eintragen' }, { value: 'no', label: 'Nur zählen' }]} value={withDistance ? 'yes' : 'no'} onChange={(v) => setMeasure(v === 'yes')} />
         </div>
         <div>
           <FieldLabel>Ort</FieldLabel>
@@ -115,16 +123,14 @@ export function StartSession() {
           <ChipSelect ariaLabel="Technik" options={activeOptions(settings.techniques, tech).map((o) => ({ value: o.key, label: o.label }))} value={tech} onChange={setTech} />
         </div>
 
+        <FocusPicker settings={settings} values={focus} onChange={setFocus} />
+
         <button type="button" onClick={() => setShowMore(!showMore)} className="flex items-center gap-1.5 text-sm text-fg-2 hover:text-fg" aria-expanded={showMore}>
-          <ChevronDown size={16} className={showMore ? 'rotate-180' : ''} /> Weitere Angaben (Ort, Schwerpunkte, Nachtragen)
+          <ChevronDown size={16} className={showMore ? 'rotate-180' : ''} /> Weitere Angaben (Ort, Nachtragen)
         </button>
         {showMore && (
           <div className="space-y-5 border-t border-line pt-5">
             <Field label="Trainingsort">{(id) => <Input id={id} value={location} onChange={(e) => setLocation(e.target.value)} placeholder="z. B. Stadion, Halle Nord" />}</Field>
-            <div>
-              <FieldLabel>Technikschwerpunkte</FieldLabel>
-              <ChipMulti size="sm" ariaLabel="Technikschwerpunkte" options={activeOptions(settings.techniqueTags).map((o) => ({ value: o.key, label: o.label }))} values={focus} onChange={setFocus} />
-            </div>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Datum" hint="Für nachgetragene Einheiten">{(id) => <Input id={id} type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} />}</Field>
               <Field label="Uhrzeit (optional)">{(id) => <Input id={id} type="time" value={time} onChange={(e) => setTime(e.target.value)} />}</Field>

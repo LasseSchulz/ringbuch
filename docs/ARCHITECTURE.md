@@ -20,7 +20,13 @@ services/*   ── Backup/Restore, CSV-Export, Demo-Daten
   Mehrere Jahre (≈ 50 000 Stöße) sind unkritisch. Ab Kraft-/Wiederholungsdaten (Phase 2)
   werden Abfragen pro Zeitraum/Index geladen.
 
-## Datenmodell (Schema v2)
+## Datenmodell (Schema v3)
+
+Schema v3 (0.3.0) ergänzt `jumpTests` (eine Sprungart an einem Testtag, Versuche eingebettet) und optionale Felder ohne
+Datenmigration: `StrengthSet.repVelocitiesMps`, `TrainingSession.withDistance` (fehlt = true), `repsText`/`note` an
+Plan- und Einheitenpositionen. Gültige Stöße dürfen seitdem `distanceCm = null` haben („nur gezählt“).
+Importe: `src/services/jumpPdf.ts` (Bericht), `src/services/xlsx.ts` + `specialPlan.ts` (Rotationsplan), beide ohne neue Abhängigkeit.
+
 
 Schema v2 (Phase 2) ergänzt die Tabellen `plans` (Wochenvorlage mit eingebetteten Tagen/Blöcken/Positionen)
 und `strengthSessions` (Krafteinheit mit kopierten Planzielen in `items`). `exercises` und `strengthSets`

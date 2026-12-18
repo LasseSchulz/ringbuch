@@ -7,7 +7,8 @@ import { useAsyncAction } from '@/hooks/useAsyncAction'
 import { useToast } from '@/components/ui/Toast'
 import type { StrengthSet } from '@/types/entities'
 import { fmtMps } from '@/utils/units'
-import { parseSetFields } from './setInput'
+import { parseSetFields, type VelocityMode } from './setInput'
+import { RepVelocityInputs, VelocityModePicker } from './VelocityInput'
 
 const str = (n: number | null) => (n === null ? '' : n.toLocaleString('de-DE', { maximumFractionDigits: 2 }))
 
@@ -16,6 +17,8 @@ export function SetEditDialog({ set, exerciseName, onClose }: { set: StrengthSet
   const toast = useToast()
   const [kg, setKg] = useState('')
   const [reps, setReps] = useState('')
+  const [mode, setMode] = useState<VelocityMode>('reps')
+  const [repVels, setRepVels] = useState<string[]>([])
   const [vel, setVel] = useState('')
   const [vl, setVl] = useState('')
   const [notes, setNotes] = useState('')
@@ -23,11 +26,13 @@ export function SetEditDialog({ set, exerciseName, onClose }: { set: StrengthSet
     if (!set) return
     setKg(str(set.loadG / 1000))
     setReps(String(set.reps))
+    setMode(set.repVelocitiesMps ? 'reps' : set.meanVelocityMps !== null || set.velocityLossPct !== null ? 'mean' : 'off')
+    setRepVels((set.repVelocitiesMps ?? []).map((v) => (v === null ? '' : fmtMps(v))))
     setVel(set.meanVelocityMps === null ? '' : fmtMps(set.meanVelocityMps))
     setVl(str(set.velocityLossPct))
     setNotes(set.notes ?? '')
   }, [set])
-  const parsed = parseSetFields({ kg, reps, vel, vl })
+  const parsed = parseSetFields({ kg, reps, mode, repVels, vel, vl })
 
   return (
     <Dialog
@@ -71,8 +76,12 @@ export function SetEditDialog({ set, exerciseName, onClose }: { set: StrengthSet
       <div className="grid grid-cols-2 gap-4">
         <Field label="Gewicht (kg)" error={parsed.errors.kg}>{(id) => <Input id={id} inputMode="decimal" className="num" value={kg} onChange={(e) => setKg(e.target.value)} />}</Field>
         <Field label="Wiederholungen" error={parsed.errors.reps}>{(id) => <Input id={id} inputMode="numeric" className="num" value={reps} onChange={(e) => setReps(e.target.value.replace(/[^\d]/g, ''))} />}</Field>
-        <Field label="Ø Geschwindigkeit (m/s)" error={parsed.errors.vel}>{(id) => <Input id={id} inputMode="decimal" className="num" value={vel} onChange={(e) => setVel(e.target.value)} placeholder="optional" />}</Field>
-        <Field label="Geschwindigkeitsverlust (%)" error={parsed.errors.vl}>{(id) => <Input id={id} inputMode="decimal" className="num" value={vl} onChange={(e) => setVl(e.target.value)} placeholder="optional" />}</Field>
+        <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-fg-2">
+          Geschwindigkeit (m/s) <VelocityModePicker value={mode} onChange={setMode} />
+        </div>
+        {mode === 'reps' && <div className="col-span-2"><RepVelocityInputs count={Number(reps) || 0} values={repVels} onChange={setRepVels} error={parsed.errors.repVels} targets={null} /></div>}
+        {mode === 'mean' && <Field label="Ø Geschwindigkeit (m/s)" error={parsed.errors.vel}>{(id) => <Input id={id} inputMode="decimal" className="num" value={vel} onChange={(e) => setVel(e.target.value)} placeholder="optional" />}</Field>}
+        {mode === 'mean' && <Field label="Geschwindigkeitsverlust (%)" error={parsed.errors.vl}>{(id) => <Input id={id} inputMode="decimal" className="num" value={vl} onChange={(e) => setVl(e.target.value)} placeholder="optional" />}</Field>}
         <Field label="Notiz" className="col-span-2">{(id) => <Input id={id} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="optional" />}</Field>
       </div>
     </Dialog>

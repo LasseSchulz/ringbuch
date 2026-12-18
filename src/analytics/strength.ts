@@ -1,7 +1,7 @@
 /**
  * Weight-room analytics (Phase 2). Pure functions, no database access.
  *
- * Load–velocity profile: ordinary least squares of mean velocity (m/s) on load (kg) over the
+ * Load–velocity profile: ordinary least squares of set velocity (see setVelocity, m/s) on load (kg) over the
  * sets of one exercise. It is only reported when the data can support it (see MIN_* constants);
  * every derived load is an estimate and labelled as such in the UI.
  */
@@ -19,12 +19,60 @@ export function totalVolumeKg(sets: Pick<StrengthSet, 'loadG' | 'reps'>[]): numb
   return sets.reduce((a, s) => a + volumeKg(s), 0)
 }
 
-export type TargetStatus = 'hit' | 'below' | 'unknown'
+type VelocitySet = Pick<StrengthSet, 'meanVelocityMps' | 'repVelocitiesMps'>
 
-/** Velocity target: reached when the set's mean velocity is at or above the target. */
-export function velocityStatus(set: Pick<StrengthSet, 'meanVelocityMps'>, targetMps: number | null): TargetStatus {
-  if (targetMps === null || set.meanVelocityMps === null) return 'unknown'
-  return set.meanVelocityMps + 1e-9 >= targetMps ? 'hit' : 'below'
+export interface RepSummary {
+  /** Mean of the captured repetitions. */
+  mean: number | null
+  fastest: number | null
+  /** (fastest − last) / fastest in percent. Needs ≥ 2 captured repetitions and a captured last one. */
+  lossPct: number | null
+  captured: number
+}
+
+/** Derives set values from the velocity of every repetition. */
+export function summarizeReps(reps: (number | null)[]): RepSummary {
+  const vs = reps.filter((v): v is number => v !== null)
+  if (vs.length === 0) return { mean: null, fastest: null, lossPct: null, captured: 0 }
+  const fastest = Math.max(...vs)
+  const last = reps[reps.length - 1]
+  return {
+    mean: Math.round((vs.reduce((a, b) => a + b, 0) / vs.length) * 1000) / 1000,
+    fastest,
+    lossPct: vs.length >= 2 && last !== null ? Math.round(((fastest - last) / fastest) * 1000) / 10 : null,
+    captured: vs.length,
+  }
+}
+
+/**
+ * Velocity that stands for the load of a set: the fastest repetition when every repetition was recorded,
+ * else the entered set mean. The set mean drops with the intended velocity loss and would make
+ * long sets look too heavy.
+ */
+export function setVelocity(s: VelocitySet): number | null {
+  return (s.repVelocitiesMps ? summarizeReps(s.repVelocitiesMps).fastest : null) ?? s.meanVelocityMps
+}
+
+/** Tolerance around the target velocity (m/s). */
+export const TARGET_ZONE_MPS = 0.05
+
+/**
+ * - good:  within ±TARGET_ZONE_MPS of the target, loss within the limit
+ * - light: faster than the target zone – expected for the first, lighter sets of a ramp, never a warning
+ * - heavy: slower than the target zone
+ * - loss:  velocity loss above the planned limit
+ * - none:  nothing to compare
+ */
+export type SetVerdict = 'good' | 'light' | 'heavy' | 'loss' | 'none'
+
+export function setVerdict(set: VelocitySet & Pick<StrengthSet, 'velocityLossPct'>, item: { targetVelocityMps: number | null; velocityLossPct: number | null } | null): SetVerdict {
+  const over = velocityLossStatus(set, item?.velocityLossPct ?? null) === 'over'
+  const v = setVelocity(set)
+  const target = item?.targetVelocityMps ?? null
+  if (v === null || target === null) return over ? 'loss' : 'none'
+  if (v < target - TARGET_ZONE_MPS - 1e-9) return 'heavy'
+  if (over) return 'loss'
+  return v > target + TARGET_ZONE_MPS + 1e-9 ? 'light' : 'good'
 }
 
 /** Velocity-loss limit: kept when the recorded loss is at or below the planned limit. */
@@ -43,8 +91,8 @@ export interface LvProfile {
   maxKg: number
 }
 
-export function lvProfile(sets: Pick<StrengthSet, 'loadG' | 'meanVelocityMps'>[]): LvProfile | null {
-  const pts = sets.filter((s) => s.meanVelocityMps !== null && s.loadG > 0).map((s) => ({ x: s.loadG / 1000, y: s.meanVelocityMps as number }))
+export function lvProfile(sets: (VelocitySet & Pick<StrengthSet, 'loadG'>)[]): LvProfile | null {
+  const pts = sets.filter((s) => setVelocity(s) !== null && s.loadG > 0).map((s) => ({ x: s.loadG / 1000, y: setVelocity(s) as number }))
   if (pts.length < MIN_LV_POINTS) return null
   const xs = pts.map((p) => p.x)
   const minKg = Math.min(...xs)
@@ -88,13 +136,13 @@ export function exerciseHistory(sets: StrengthSet[], exerciseId: string): Exerci
   }
   return [...by.entries()]
     .map(([k, ss]) => {
-      const top = [...ss].sort((a, b) => b.loadG - a.loadG || (b.meanVelocityMps ?? -1) - (a.meanVelocityMps ?? -1))[0]
+      const top = [...ss].sort((a, b) => b.loadG - a.loadG || (setVelocity(b) ?? -1) - (setVelocity(a) ?? -1))[0]
       const vs = ss.map((s) => s.meanVelocityMps).filter((v): v is number => v !== null)
       return {
         sessionId: k,
         localDate: ss[0].localDate,
         topLoadKg: top.loadG / 1000,
-        topVelocityMps: top.meanVelocityMps,
+        topVelocityMps: setVelocity(top),
         sets: ss.length,
         volumeKg: totalVolumeKg(ss),
         avgVelocityMps: vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : null,
@@ -132,29 +180,62 @@ export function itemProgress(session: Pick<StrengthSession, 'items'>, sets: Stre
   return { planned: item?.plannedSets ?? 0, done: sets.filter((s) => s.exerciseId === exerciseId).length }
 }
 
-/** Share of sets with a recorded velocity that reached their target. null when nothing measurable. */
+/**
+ * Work sets that met the plan (velocity zone and loss limit). Lighter ramp-up sets are not work sets
+ * and are left out, as are sets without a measured velocity or target.
+ */
 export function targetHitRate(session: Pick<StrengthSession, 'items'>, sets: StrengthSet[]): { hit: number; measured: number } {
   let hit = 0
   let measured = 0
   for (const s of sets) {
-    const t = session.items.find((i) => i.exerciseId === s.exerciseId)?.targetVelocityMps ?? null
-    const st = velocityStatus(s, t)
-    if (st === 'unknown') continue
+    const item = session.items.find((i) => i.exerciseId === s.exerciseId) ?? null
+    if (!item?.targetVelocityMps || setVelocity(s) === null) continue
+    const v = setVerdict(s, item)
+    if (v === 'light') continue
     measured++
-    if (st === 'hit') hit++
+    if (v === 'good') hit++
   }
   return { hit, measured }
 }
 
-/** Tolerance for "sets in the target zone" (m/s). */
-export const TARGET_ZONE_MPS = 0.05
-
 /**
  * Simple alternative to the profile when loads are too similar for a regression:
- * mean load of the sets whose mean velocity lies within ±TARGET_ZONE_MPS of the target.
+ * mean load of the sets whose velocity lies within ±TARGET_ZONE_MPS of the target.
  */
-export function loadInTargetZone(sets: Pick<StrengthSet, 'loadG' | 'meanVelocityMps'>[], targetMps: number): { kg: number; n: number } | null {
-  const hits = sets.filter((s) => s.meanVelocityMps !== null && Math.abs(s.meanVelocityMps - targetMps) <= TARGET_ZONE_MPS + 1e-9)
+export function loadInTargetZone(sets: (VelocitySet & Pick<StrengthSet, 'loadG'>)[], targetMps: number): { kg: number; n: number } | null {
+  const hits = sets.filter((s) => {
+    const v = setVelocity(s)
+    return v !== null && Math.abs(v - targetMps) <= TARGET_ZONE_MPS + 1e-9
+  })
   if (hits.length === 0) return null
   return { kg: hits.reduce((a, s) => a + s.loadG, 0) / hits.length / 1000, n: hits.length }
+}
+
+export interface PhaseMatrix {
+  phases: { key: string; label: string; startDate: string }[]
+  /** Heaviest load first. `cells[phaseKey]` = fastest velocity at this load in that phase. */
+  rows: { loadG: number; cells: Record<string, { velocity: number; sets: number }> }[]
+}
+
+/**
+ * "Which load at which velocity in which training phase": phases are the training plans.
+ * `phaseOf` maps a training day to its plan (null = outside any plan).
+ */
+export function phaseMatrix(sets: StrengthSet[], phaseOf: (localDate: string) => { key: string; label: string; startDate: string } | null): PhaseMatrix {
+  const phases = new Map<string, PhaseMatrix['phases'][number]>()
+  const rows = new Map<number, PhaseMatrix['rows'][number]>()
+  for (const s of sets) {
+    const velocity = setVelocity(s)
+    if (velocity === null || s.loadG <= 0) continue
+    const ph = phaseOf(s.localDate) ?? { key: 'none', label: 'Ohne Plan', startDate: '' }
+    phases.set(ph.key, ph)
+    const row = rows.get(s.loadG) ?? { loadG: s.loadG, cells: {} }
+    const c = row.cells[ph.key]
+    row.cells[ph.key] = { velocity: Math.max(velocity, c?.velocity ?? 0), sets: (c?.sets ?? 0) + 1 }
+    rows.set(s.loadG, row)
+  }
+  return {
+    phases: [...phases.values()].sort((a, b) => a.startDate.localeCompare(b.startDate)),
+    rows: [...rows.values()].sort((a, b) => b.loadG - a.loadG),
+  }
 }

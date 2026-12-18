@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { getDataMode, getDb, type DataMode } from '@/database/db'
 import { getSettings } from '@/database/repositories'
 import { ensureDefaultExercises } from '@/database/strength'
-import type { AppSettings, AthleteProfile, Exercise, Season, StrengthSession, StrengthSet, Throw, TrainingPlan, TrainingSession } from '@/types/entities'
+import type { AppSettings, AthleteProfile, Exercise, JumpTest, Season, StrengthSession, StrengthSet, Throw, TrainingPlan, TrainingSession } from '@/types/entities'
 import { todayLocal } from '@/utils/dates'
 
 interface AppData {
@@ -25,6 +25,7 @@ interface AppData {
   strengthSessions: StrengthSession[]
   strengthSets: StrengthSet[]
   activeStrengthSession: StrengthSession | null
+  jumpTests: JumpTest[]
 }
 
 const Ctx = createContext<AppData | null>(null)
@@ -52,6 +53,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const exercises = useLiveQuery(() => db.exercises.toArray(), [])
   const strengthSessions = useLiveQuery(() => db.strengthSessions.orderBy('localDate').toArray(), [])
   const strengthSets = useLiveQuery(() => db.strengthSets.toArray(), [])
+  const jumpTests = useLiveQuery(() => db.jumpTests.orderBy('localDate').toArray(), [])
   useEffect(() => {
     if (athlete) void ensureDefaultExercises(athlete.id)
   }, [athlete])
@@ -71,7 +73,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   }
 
   const value = useMemo<AppData | null>(() => {
-    if (!initDone || !settings || athlete === undefined || !seasons || !sessions || !throws || !plans || !exercises || !strengthSessions || !strengthSets) return null
+    if (!initDone || !settings || athlete === undefined || !seasons || !sessions || !throws || !plans || !exercises || !strengthSessions || !strengthSets || !jumpTests) return null
     const season =
       seasons.find((s) => s.id === seasonId) ??
       seasons.find((s) => s.startDate <= today && s.endDate >= today) ??
@@ -99,8 +101,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       strengthSessions: myStrength,
       strengthSets: strengthSets.filter((s) => s.athleteId === aid),
       activeStrengthSession,
+      jumpTests: jumpTests.filter((t) => t.athleteId === aid),
     }
-  }, [initDone, settings, athlete, seasons, sessions, throws, plans, exercises, strengthSessions, strengthSets, seasonId, today])
+  }, [initDone, settings, athlete, seasons, sessions, throws, plans, exercises, strengthSessions, strengthSets, jumpTests, seasonId, today])
 
   if (!value) {
     return (
