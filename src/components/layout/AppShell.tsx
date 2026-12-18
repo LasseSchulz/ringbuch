@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ChevronsLeft, ChevronsRight, CloudOff, Wifi, Plus, HardDriveDownload, Settings, Home, Target, Dumbbell, Menu, FlaskConical, Lock } from 'lucide-react'
 import { NAV_MAIN, NAV_SYSTEM, ROADMAP } from './nav'
+import { useSync } from '@/features/sync/useSync'
 import { useAppData } from '@/hooks/useAppData'
 import { useOnline } from '@/hooks/useOnline'
 import { cn } from '@/utils/cn'
@@ -131,6 +132,7 @@ function DemoBanner() {
 function Header() {
   const { today, seasons, season, setSeasonId } = useAppData()
   const online = useOnline()
+  const sync = useSync()
   const backup = useBackupStatus()
   return (
     <header className="pt-safe sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur-md">
@@ -152,12 +154,17 @@ function Header() {
         )}
         <span
           className={cn('hidden items-center gap-1.5 text-xs sm:flex', online ? 'text-fg-3' : 'text-warning')}
-          title={online ? 'Online – alle Daten liegen lokal auf diesem Gerät' : 'Offline – die App funktioniert weiter, Daten werden lokal gespeichert'}
+          title={online ? sync.signedIn ? 'Online – deine Geräte werden abgeglichen' : 'Online – alle Daten liegen lokal auf diesem Gerät' : 'Offline – die App funktioniert weiter, Daten werden lokal gespeichert'}
         >
           {online ? <Wifi size={15} aria-hidden /> : <CloudOff size={15} aria-hidden />}
           {online ? 'Online' : 'Offline'}
         </span>
         {!online && <CloudOff size={16} className="text-warning sm:hidden" aria-label="Offline" />}
+        {sync.problem && (
+          <Link to="/daten" className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-warning hover:bg-surface-2">
+            <CloudOff size={15} aria-hidden /> Abgleich pausiert
+          </Link>
+        )}
         <Link
           to="/daten"
           className={cn('flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs hover:bg-surface-2', backup.overdue ? 'text-warning' : 'text-fg-3')}

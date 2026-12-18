@@ -15,12 +15,16 @@ import { BACKUP_TABLES, getDb, setDataMode } from '@/database/db'
 import { downloadText } from '@/utils/csv'
 import { fmtDateTime } from '@/utils/dates'
 import { fmtNum } from '@/utils/units'
+import { SyncCard } from '@/features/sync/SyncCard'
+import { useSync } from '@/features/sync/useSync'
+import { signOut } from '@/services/sync/manager'
 
 const TABLE_LABEL: Record<string, string> = { settings: 'Einstellungen', athletes: 'Profile', seasons: 'Saisons', sessions: 'Einheiten', throws: 'Stöße' }
 
 export function DataPage() {
   const { settings, sessions, throws, mode, today } = useAppData()
   const { run, busy } = useAsyncAction()
+  const sync = useSync()
   const [persisted, setPersisted] = useState<boolean | null>(null)
   const [usage, setUsage] = useState<{ usage: number; quota: number } | null>(null)
   const [from, setFrom] = useState('')
@@ -62,13 +66,15 @@ export function DataPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
-      <PageHeader title="Datenverwaltung" subtitle="Deine Trainingsdaten gehören dir. Sie liegen ausschließlich lokal in diesem Browser – es wird nichts übertragen." />
+      <PageHeader title="Datenverwaltung" subtitle={sync.signedIn ? 'Deine Trainingsdaten gehören dir. Sie liegen auf deinen Geräten und in deinem Supabase-Projekt.' : 'Deine Trainingsdaten gehören dir. Sie liegen ausschließlich lokal in diesem Browser – es wird nichts übertragen.'} />
+
+      <SyncCard />
 
       <Card className="border-warning/40">
         <CardBody className="flex gap-3 pt-4">
           <AlertTriangle size={20} className="mt-0.5 shrink-0 text-warning" />
           <div className="text-sm text-fg-2">
-            <p className="font-semibold text-fg">Lokale Speicherung heißt: du bist für Backups verantwortlich.</p>
+            <p className="font-semibold text-fg">{sync.signedIn ? 'Der Abgleich ersetzt kein Backup: gelöschte Einträge verschwinden auf allen Geräten.' : 'Lokale Speicherung heißt: du bist für Backups verantwortlich.'}</p>
             <p className="mt-1">Browserdaten löschen, Geräteverlust, eine Speicherbereinigung des Systems oder (auf iOS) wochenlange Nichtnutzung im Browser können lokal gespeicherte Daten löschen. Erstelle regelmäßig ein Backup und bewahre es z. B. in deiner Cloud oder auf einem zweiten Gerät auf. Als installierte App (Home-Bildschirm) ist der Speicher stabiler.</p>
           </div>
         </CardBody>
@@ -197,6 +203,7 @@ export function DataPage() {
                   {restoreMode === 'merge'
                     ? 'Neue Einträge werden ergänzt. Bei abweichenden Einträgen gewinnt jeweils die zuletzt geänderte Version. Nichts wird gelöscht.'
                     : 'Achtung: Alle aktuellen Daten auf diesem Gerät werden gelöscht und durch das Backup ersetzt. Erstelle vorher ein Backup, wenn du unsicher bist.'}
+                  {restoreMode === 'replace' && sync.signedIn && ' Beim nächsten Abgleich kommen neuere Daten aus der Cloud wieder dazu.'}
                 </p>
               </>
             )}
@@ -216,8 +223,10 @@ export function DataPage() {
               variant="danger"
               disabled={wipeText !== 'LÖSCHEN'}
               onClick={() => run(async () => {
+                // First end the sync, otherwise the empty database would count as deletions on all devices.
+                if (sync.signedIn) await signOut()
                 const db = getDb()
-                await db.transaction('rw', BACKUP_TABLES.map((t) => db.table(t)), async () => { for (const t of BACKUP_TABLES) await db.table(t).clear() })
+                await db.transaction('rw', db.tables, async () => { for (const t of db.tables) await t.clear() })
                 localStorage.removeItem('ringbuch.season')
                 location.reload()
               })}
@@ -228,7 +237,7 @@ export function DataPage() {
         }
       >
         <div className="space-y-3 text-sm text-fg-2">
-          <p>Dies kann nicht rückgängig gemacht werden. Nur ein vorher erstelltes Backup kann die Daten wiederherstellen.</p>
+          <p>{sync.signedIn ? 'Dies löscht die Daten nur auf diesem Gerät und meldet dich ab. Die Cloud-Kopie und deine anderen Geräte bleiben unverändert. Noch nicht abgeglichene Änderungen gehen verloren.' : 'Dies kann nicht rückgängig gemacht werden. Nur ein vorher erstelltes Backup kann die Daten wiederherstellen.'}</p>
           <p>Tippe <span className="font-mono font-semibold text-fg">LÖSCHEN</span> zur Bestätigung:</p>
           <Input aria-label="Bestätigung" value={wipeText} onChange={(e) => setWipeText(e.target.value)} autoComplete="off" />
         </div>

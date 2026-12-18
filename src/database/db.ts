@@ -5,7 +5,22 @@ import type {
   StrengthSession, TestDefinition, TestResult, Throw, TrainingBlock, TrainingPlan, TrainingSession,
 } from '@/types/entities'
 
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
+
+/** Last synced version of a record. `hash` null = deleted. Device-local, never part of a backup. */
+export interface SyncState {
+  /** "table|id" */
+  key: string
+  hash: string | null
+  ts: number
+}
+
+export interface SyncMeta {
+  id: 'sync'
+  owner: string
+  epoch: string
+  cursor: number
+}
 
 /**
  * IndexedDB schema. Only indexed fields are listed; all other fields are stored as-is.
@@ -20,6 +35,8 @@ export class RingbuchDB extends Dexie {
   plans!: EntityTable<TrainingPlan, 'id'>
   strengthSessions!: EntityTable<StrengthSession, 'id'>
   jumpTests!: EntityTable<JumpTest, 'id'>
+  syncState!: EntityTable<SyncState, 'key'>
+  syncMeta!: EntityTable<SyncMeta, 'id'>
   // Reserved for later phases (tables exist so no migration is needed to start using them).
   trainingBlocks!: EntityTable<TrainingBlock, 'id'>
   exercises!: EntityTable<Exercise, 'id'>
@@ -69,6 +86,11 @@ export class RingbuchDB extends Dexie {
     // 0.3.0: jump tests. New optional fields on sessions, plans and strength sets need no data migration.
     this.version(3).stores({
       jumpTests: 'id, athleteId, localDate, type',
+    })
+    // 0.4.0: bookkeeping of the optional device sync.
+    this.version(4).stores({
+      syncState: 'key',
+      syncMeta: 'id',
     })
   }
 }

@@ -2,7 +2,7 @@
 
 Trainings-, Leistungs- und Analyseplattform für Kugelstoßen. Local-first Progressive Web App:
 läuft im Browser, ist auf dem Handy installierbar, funktioniert offline und speichert alle Daten
-ausschließlich lokal (IndexedDB). Kein Konto, keine Cloud, keine Tracker.
+ausschließlich lokal (IndexedDB). Kein Konto nötig, keine Tracker. Ein freiwilliger Geräteabgleich über ein eigenes Supabase-Projekt ist vorbereitet (siehe docs/SYNC.md).
 
 **Live:** <https://lasseschulz.github.io/ringbuch/>
 

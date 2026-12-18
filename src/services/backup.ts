@@ -6,7 +6,7 @@ import {
 } from '@/database/schemas'
 import { nowIso } from '@/utils/id'
 
-export const APP_VERSION = '0.3.1'
+export const APP_VERSION = '0.4.0'
 
 const STRICT: Partial<Record<BackupTable, { safeParse: (v: unknown) => { success: boolean; error?: { issues: { message: string; path: PropertyKey[] }[] } } }>> = {
   settings: settingsSchema,
@@ -102,8 +102,13 @@ export type RestoreMode = 'replace' | 'merge'
 export async function restoreBackup(file: BackupFile, mode: RestoreMode): Promise<{ written: number }> {
   const db = getDb()
   let written = 0
-  await db.transaction('rw', BACKUP_TABLES.map((t) => db.table(t)), async () => {
-    if (mode === 'replace') for (const t of BACKUP_TABLES) await db.table(t).clear()
+  await db.transaction('rw', [...BACKUP_TABLES.map((t) => db.table(t)), db.syncState, db.syncMeta], async () => {
+    if (mode === 'replace') {
+      for (const t of BACKUP_TABLES) await db.table(t).clear()
+      // Otherwise records missing in the backup would count as deletions and vanish on the other devices.
+      await db.syncState.clear()
+      await db.syncMeta.clear()
+    }
     for (const t of BACKUP_TABLES) {
       const rows = (file.tables[t] ?? []) as { id: string; updatedAt?: string }[]
       if (rows.length === 0) continue

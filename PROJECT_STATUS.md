@@ -1,6 +1,6 @@
 # PROJECT_STATUS
 
-_Stand: 18.12.2026 · Version 0.3.1 · Schema v3_
+_Stand: 18.12.2026 · Version 0.4.0 · Schema v4_
 
 ## Deployment
 
@@ -12,6 +12,14 @@ Geprüft am 17.12.2026 mit Chromium: Seite lädt, Service Worker aktiv, Neuladen
 **Phase 1 – Core Application: abgeschlossen.**
 **Phase 2a – Trainingsplan & Kraftraum: abgeschlossen.** Offen in Phase 2: Recovery/Readiness, Excel-Export,
 Enode-CSV-Import (blockiert: Enode bietet Einzelsportlern keinen dokumentierten Export, keine öffentliche API).
+
+## Geräteabgleich (v0.4.0): gebaut, noch NICHT aktiv
+
+- Code fertig und gegen lokales Postgres (PGlite) mit dem echten `supabase/setup.sql` getestet. Noch nie gegen ein
+  echtes Supabase-Projekt gelaufen. Solange `src/services/sync/config.ts` leer ist, ist die Funktion unsichtbar.
+- Entscheidung des Athleten (18.12.2026): Supabase, Region Frankfurt (`eu-central-1`), kostenlos.
+- Offen: Projekt durch den Athleten anlegen, SQL ausführen, Registrierung abschalten, URL + Publishable Key eintragen, live prüfen.
+- Danach: Trainerzugang (nur lesen, per Einladung, widerrufbar).
 
 ## Fertig und getestet (Phase 2a)
 
