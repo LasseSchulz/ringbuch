@@ -63,7 +63,7 @@ export function SettingsPage() {
       <Card>
         <CardHeader title="Über RINGBUCH" />
         <CardBody className="space-y-2 text-sm text-fg-2">
-          <p>Version {APP_VERSION} · Phase 1 (Stoßtraining, Dashboard, Backup, Offline)</p>
+          <p>Version {APP_VERSION}</p>
           <p>Keine Tracker, keine Werbung, keine Datenübertragung. Alle Daten bleiben auf diesem Gerät.</p>
           <p>Auswertungen sind Entscheidungsunterstützung und ersetzen weder Trainer noch ärztliche oder physiotherapeutische Beurteilung.</p>
         </CardBody>

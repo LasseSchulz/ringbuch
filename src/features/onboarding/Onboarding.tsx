@@ -114,7 +114,7 @@ export function Onboarding() {
   const last = step === steps.length - 1
 
   return (
-    <div className="flex min-h-dvh items-center justify-center p-4">
+    <div className="py-safe-4 flex min-h-dvh items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="mb-6 flex items-center gap-3">
           <Logo size={36} />

@@ -205,7 +205,7 @@ export function LiveMode() {
   return (
     <div className="mx-auto flex h-dvh max-w-6xl flex-col bg-bg">
       {/* top bar */}
-      <header className="pt-safe flex h-14 shrink-0 items-center gap-2 border-b border-line px-2 sm:px-4">
+      <header className="live-header flex shrink-0 items-center gap-2 border-b border-line px-2 sm:px-4">
         <Button variant="ghost" size="icon" onClick={() => navigate('/')} aria-label="Live-Modus minimieren (Einheit läuft weiter)">
           <ArrowLeft size={20} />
         </Button>
@@ -321,7 +321,7 @@ export function LiveMode() {
         </section>
 
         {/* input */}
-        <section className="pb-safe flex shrink-0 flex-col justify-end gap-2 border-t border-line p-3 sm:p-4 lg:flex-1 lg:border-t-0" aria-label="Eingabe">
+        <section className="pb-safe-3 flex shrink-0 flex-col justify-end gap-2 border-t border-line p-3 sm:p-4 lg:flex-1 lg:border-t-0" aria-label="Eingabe">
           <div className="space-y-2 pb-1">
             <ChipSelect scroll size="sm" ariaLabel="Kugelgewicht" options={weightOptions(settings, weight ?? undefined)} value={weight} onChange={changeWeight} />
             <ChipSelect scroll size="sm" ariaLabel="Technik" options={activeOptions(settings.techniques, tech ?? undefined).map((o) => ({ value: o.key, label: o.label }))} value={tech} onChange={changeTech} />

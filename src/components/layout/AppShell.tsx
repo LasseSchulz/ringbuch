@@ -112,7 +112,7 @@ function NavGroup({ items, collapsed, title }: { items: typeof NAV_MAIN; collaps
 
 function DemoBanner() {
   return (
-    <div className="flex items-center justify-center gap-3 bg-warning-soft px-4 py-2 text-xs font-medium text-warning">
+    <div className="flex items-center justify-center gap-3 pt-safe-2 bg-warning-soft px-4 py-2 text-xs font-medium text-warning">
       <FlaskConical size={14} aria-hidden />
       Demo-Modus: synthetische Daten, getrennt von deinen echten Daten.
       <button

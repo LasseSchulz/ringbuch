@@ -1,6 +1,6 @@
 # PROJECT_STATUS
 
-_Stand: 17.12.2026 · Version 0.2.1 · Schema v2_
+_Stand: 18.12.2026 · Version 0.2.2 · Schema v2_
 
 ## Deployment
 
@@ -116,6 +116,23 @@ Installation auf echtem iPhone/Android, Kalenderansicht und Vergleichsansicht pe
 - Excel-Export (mehrere Tabellenblätter) noch nicht umgesetzt → Phase 2 (SheetJS aus offizieller Quelle, nicht npm-`xlsx` 0.18).
 - „Nächster Wettkampf“-Countdown erst mit Wettkampfmodul (Phase 3); bis dahin Saisonhöhepunkt-Countdown.
 - Ausgelassene Versuche nur in Einheiten vom Typ Wettkampf direkt erfassbar (sonst über Bearbeiten).
+
+## Feedback vom Praxistest auf dem iPhone (18.12.2026)
+
+- ✅ v0.2.2: Kopfzeile der Live-Ansichten lag unter der iPhone-Statusleiste, Zurück/Beenden nicht antippbar.
+  Behoben; Regressionstest `tests/e2e/safeArea.spec.ts` (emulierte Safe Area; schlägt mit altem Code fehl).
+  Gesamtlauf danach: Vitest 103/103, Playwright 33 bestanden, 2 übersprungen.
+- PDF-Import auf dem echten Gerät vom Athleten bestätigt.
+
+Gewünscht, noch offen:
+1. Krafttraining: Geschwindigkeit **jeder Wiederholung** eintragen, Geschwindigkeitsverlust automatisch berechnen,
+   Rückmeldung je Satz. Der Athlet steigert das Gewicht von Satz zu Satz: erste, leichtere Sätze nicht als
+   Abweichung bewerten. Übersicht Gewicht ↔ Geschwindigkeit je Trainingsphase.
+2. Stoßen: Einheit „auf Weite“ oder „Technik“ (ohne Weiten), vorher oder nachträglich wählbar;
+   Technikschwerpunkte bei beiden Arten eintragbar.
+3. Sprungtests: Squat Jump (meist 5 Versuche, Höhe), Drop Jump (Kontaktzeit + Höhe). Wartet auf Beispielauswertung.
+4. Plan „Spezielle Kraft“ je Trainingsphase aus Excel. Wartet auf Datei.
+5. Sync iPhone/MacBook + Trainerzugriff, weiterhin offline nutzbar. Braucht Backend mit Login (Entscheidung offen).
 
 ## Nächste konkrete Schritte (Rest Phase 2)
 

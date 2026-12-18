@@ -122,7 +122,7 @@ export function StrengthLive() {
 
   return (
     <div className="mx-auto flex h-dvh max-w-3xl flex-col bg-bg">
-      <header className="pt-safe flex h-14 shrink-0 items-center gap-2 border-b border-line px-2 sm:px-4">
+      <header className="live-header flex shrink-0 items-center gap-2 border-b border-line px-2 sm:px-4">
         <Button variant="ghost" size="icon" onClick={() => navigate('/kraft')} aria-label="Live-Modus minimieren (Einheit läuft weiter)">
           <ArrowLeft size={20} />
         </Button>
@@ -231,7 +231,7 @@ export function StrengthLive() {
           </section>
 
           {/* input */}
-          <section className="pb-safe shrink-0 space-y-3 border-t border-line bg-surface p-3 sm:p-4" aria-label="Satz eingeben">
+          <section className="pb-safe-3 shrink-0 space-y-3 border-t border-line bg-surface p-3 sm:p-4" aria-label="Satz eingeben">
             <div className="flex items-center justify-between text-xs text-fg-2">
               <span className="font-medium text-fg">Satz {exSets.length + 1}{planned !== null && ` von ${planned}`}</span>
               {planned !== null && exSets.length >= planned && <span className="text-success">Geplante Sätze erledigt</span>}

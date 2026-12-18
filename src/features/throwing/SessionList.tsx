@@ -135,7 +135,7 @@ export function SessionList() {
       )}
 
       {selecting && (
-        <div className="sticky top-16 z-20 mb-3 flex items-center gap-3 rounded-xl border border-accent/40 bg-surface px-4 py-2.5 text-sm">
+        <div className="top-below-header sticky z-20 mb-3 flex items-center gap-3 rounded-xl border border-accent/40 bg-surface px-4 py-2.5 text-sm">
           <span className="flex-1">{selected.length} von max. 6 Einheiten gewählt</span>
           <Button variant="primary" size="sm" disabled={selected.length < 2} onClick={() => navigate(`/training/vergleich?ids=${selected.join(',')}`)}>
             Vergleichen

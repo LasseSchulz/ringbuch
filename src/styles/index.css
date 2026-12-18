@@ -107,6 +107,26 @@ body {
 .pt-safe {
   padding-top: env(safe-area-inset-top);
 }
+/* Unlayered rules beat Tailwind's p-*: keep a normal padding on devices without an inset. */
+.pb-safe-3 {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+.pt-safe-2 {
+  padding-top: calc(0.5rem + env(safe-area-inset-top));
+}
+.py-safe-4 {
+  padding-top: calc(1rem + env(safe-area-inset-top));
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+}
+/* Full-screen views: 3.5rem bar BELOW the status bar (a fixed h-14 would swallow the inset). */
+.live-header {
+  height: calc(3.5rem + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
+}
+/* Sticks below the 4rem app header. */
+.top-below-header {
+  top: calc(4rem + env(safe-area-inset-top));
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,
